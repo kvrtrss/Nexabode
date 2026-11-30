@@ -106,6 +106,8 @@ public class AuditWordingTests
     [InlineData("Charge", "Billing")]
     [InlineData("UtilityBill", "Billing")]
     [InlineData("Payment", "Payment")]
+    [InlineData("Room", "Rooms")]
+    [InlineData("Bed", "Rooms")]
     [InlineData("Account", "Account")]
     [InlineData("Security", "Security")]
     [InlineData("Something else", "Other")]
@@ -193,5 +195,101 @@ public class AuditWordingTests
         Assert.True(AuditWording.Matches(e, "Joseph", "kurt"));
         Assert.True(AuditWording.Matches(e, "Joseph", "joseph"));
         Assert.False(AuditWording.Matches(e, "Joseph", "payment"));
+    }
+
+    [Fact]
+    public void ARecordedPayment_ReadsAsASentence() =>
+        Assert.Equal("Payment recorded: \u20B11,500.00",
+            AuditWording.Describe(Item(1, "Payment", "Recorded", null, "1500.00", "Payment recorded")));
+
+    [Fact]
+    public void AVoidedPayment_ReadsAsASentence() =>
+        Assert.Equal("Payment voided: \u20B11,500.00",
+            AuditWording.Describe(Item(1, "Payment", "Voided", "1500.00", null, "Wrong tenant")));
+
+    [Fact]
+    public void ANewTenant_ReadsAsASentenceAndCountsAsAStayEvent()
+    {
+        Assert.Equal("Tenant added: Ana Cruz",
+            AuditWording.Describe(Item(1, "Tenant", "Added", null, "Ana Cruz", "New tenant")));
+        Assert.Equal("Stay", AuditWording.CategoryOf("Tenant"));
+    }
+
+    [Fact]
+    public void AGroupedAction_KnowsEveryFieldItSaved_ForTheDashboard()
+    {
+        // A move-out saves the date and the confirmation as two records with different reasons: two events.
+        var events = AuditWording.Group(new[]
+        {
+            Item(3, "Stay", "MovedOut", null, "2026-11-26", "Move-out confirmed", T),
+            Item(2, "Stay", "MoveOutDate", null, "2026-11-20", "Move-out recorded", T),
+        });
+        Assert.Contains(events, e => e.AllFields.Contains("Stay/MovedOut"));
+        Assert.Contains(events, e => e.AllFields.Contains("Stay/MoveOutDate"));
+    }
+
+    [Fact]
+    public void ATenantEdit_NamesTheDetailThatChanged() =>
+        Assert.Equal("Tenant's contact number changed from 0917 to 0918",
+            AuditWording.Describe(Item(1, "Tenant", "Contact number", "0917", "0918", "Tenant details edited")));
+
+    [Fact]
+    public void RoomAndBedChanges_ReadAsSentences()
+    {
+        Assert.Equal("Room added: Room 101", AuditWording.Describe(Item(1, "Room", "Added", null, "Room 101", "Room added", tenant: null)));
+        Assert.Equal("Room deactivated: Room 101", AuditWording.Describe(Item(2, "Room", "Deactivated", null, "Room 101", "Room deactivated", tenant: null)));
+        Assert.Equal("Bed added: Room 101 / Bed A, rent \u20B1850.00",
+            AuditWording.Describe(Item(3, "Bed", "Added", null, "Room 101 / Bed A, rent 850.00", "Bed added", tenant: null)));
+        Assert.Equal("Bed monthly rent changed from \u20B1850.00 to \u20B1900.00",
+            AuditWording.Describe(Item(4, "Bed", "Monthly rent", "850.00", "900.00", "Bed edited", tenant: null)));
+        Assert.Equal("Maintenance started: Room 101 / Bed A",
+            AuditWording.Describe(Item(5, "Bed", "Maintenance started", null, "Room 101 / Bed A", "Maintenance started", tenant: null)));
+    }
+
+    [Fact]
+    public void AnEditedPayment_ReadsAsASentence()
+    {
+        Assert.Equal("Payment date changed from Nov 5, 2026 to Nov 6, 2026",
+            AuditWording.Describe(Item(1, "Payment", "Payment date", "2026-11-05", "2026-11-06", "Payment edited")));
+        Assert.Equal("Payment method changed from Cash to GCash",
+            AuditWording.Describe(Item(2, "Payment", "Method", "Cash", "GCash", "Payment edited")));
+    }
+
+    [Fact]
+    public void UtilityBillAddedEditedAndDeleted_ReadAsSentences()
+    {
+        Assert.Equal("Utility bill added: Electricity, November 2026, \u20B13,200.00, Whole house",
+            AuditWording.Describe(Item(1, "UtilityBill", "Added", null, "Electricity 2026-11, 3200.00, Whole house", "Utility bill added", tenant: null)));
+        Assert.Equal("Utility bill deleted: Water, November 2026, \u20B1500.00, Room 101",
+            AuditWording.Describe(Item(2, "UtilityBill", "Deleted", "Water 2026-11, 500.00, Room 101", null, "Utility bill deleted", tenant: null)));
+        Assert.Equal("Utility bill total changed from \u20B13,200.00 to \u20B13,400.00",
+            AuditWording.Describe(Item(3, "UtilityBill", "Total bill", "3200.00", "3400.00", "Utility bill edited", tenant: null)));
+    }
+
+    [Fact]
+    public void GeneratedRent_ReadsAsOneSentenceForTheWholeRun() =>
+        Assert.Equal("November 2026 rent generated: 3 charges, \u20B14,500.00",
+            AuditWording.Describe(Item(1, "Charge", "Rent 2026-11: generated", null, "3 charges, 4500.00", "Rent generated", tenant: null)));
+
+    [Fact]
+    public void AnEditedCharge_ReadsAsASentence() =>
+        Assert.Equal("Monthly rent amount changed from \u20B1100.00 to \u20B1120.00",
+            AuditWording.Describe(Item(1, "Charge", "Monthly rent: amount", "100.00", "120.00", "Charge edited")));
+
+    [Fact]
+    public void ABackup_ReadsAsASentence() =>
+        Assert.Equal("Backup created: Nexabode-backup.nexabak",
+            AuditWording.Describe(Item(1, "Backup", "Created", null, "Nexabode-backup.nexabak", "Backup created", tenant: null)));
+
+    [Fact]
+    public void AGroupedAction_KeepsItsStoredRecords_SoTheDashboardCanAddUpAnAmount()
+    {
+        var events = AuditWording.Group(new[]
+        {
+            Item(2, "Stay", "DepositRefunded", "0.00", "300.00", "Deposit refunded", T),
+            Item(1, "Stay", "DepositRefunded", "0.00", "200.00", "Deposit refunded", T),
+        });
+        var e = Assert.Single(events);
+        Assert.Equal(2, e.Records.Count);
     }
 }

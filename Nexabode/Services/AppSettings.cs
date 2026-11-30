@@ -11,23 +11,44 @@ public class AppSettings
     public string HouseAddress { get; set; } = "";
     public string LastBackup { get; set; } = "";
     public DateTime? LastBackupAt { get; set; }
-    public bool FullRentForPartialMonths { get; set; }   // false = bill partial months by days
+    public bool FullRentForPartialMonths { get; set; } = true;   // true = a partial month is charged the full monthly rent; false = billed by days
+    public int SettingsVersion { get; set; }   // which defaults this file already got (see Load)
+    public string? ThemeChoice { get; set; }   // "System" (follow Windows), "Light" or "Dark". Not set yet = follow Windows.
+    public int RentDueDay { get; set; } = RentDueRules.DefaultDueDay;   // the usual day of the month rent is due
     public int ReminderLeadDays { get; set; } = 3;       // how many days ahead notifications warn about due dates
+    public int IdleTimeoutMinutes { get; set; } = IdleRules.DefaultMinutes;   // signed out after this many minutes untouched; 0 = never
     public bool HideSecondOwnerTip { get; set; }          // the Owner chose "Not needed" for the second-Owner suggestion
-    public bool HideResetPhraseTip { get; set; }          // the Owner chose "Not needed" for the reset-phrase suggestion
     public List<string> ReadNoticeKeys { get; set; } = new();   // notifications marked as read (a changed situation gets a new key)
+
+    // Raised whenever a default changes on purpose, so a settings file saved by an older version is brought along once.
+    //   1 = partial months are charged the full monthly rent (before, they were billed by days)
+    private const int CurrentVersion = 1;
 
     private static string FilePath => Path.Combine(DatabaseKeyProvider.AppFolder, "settings.json");
 
     public static AppSettings Load()
     {
+        var settings = new AppSettings();
+        var existed = false;
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new();
+            {
+                settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new();
+                existed = true;
+            }
         }
-        catch { /* a damaged settings file just falls back to defaults */ }
-        return new();
+        catch { settings = new(); /* a damaged settings file just falls back to defaults */ }
+
+        // A file saved before version 1 has the old choice (by days) stored in it, so the new default would never show.
+        // Switch it once; after that the person's own choice in the Generate rent window is kept.
+        if (settings.SettingsVersion < CurrentVersion)
+        {
+            settings.FullRentForPartialMonths = true;
+            settings.SettingsVersion = CurrentVersion;
+            if (existed) settings.Save();
+        }
+        return settings;
     }
 
     public void Save()

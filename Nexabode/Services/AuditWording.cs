@@ -5,7 +5,8 @@ namespace Nexabode.Services;
 
 // One recorded change, as stored.
 public sealed record AuditItem(int Id, DateTime When, string Administrator, string EntityType, string Field,
-                               string? OldValue, string? NewValue, string Reason, bool IsException, int? TenantId);
+                               string? OldValue, string? NewValue, string Reason, bool IsException, int? TenantId,
+                               int EntityId = 0);
 
 // What the person reads: one action, in words. One action can have saved several records (editing a stay also
 // corrects rent), so the records of one action are shown together.
@@ -19,6 +20,11 @@ public sealed class HistoryEvent
     public List<string> Details { get; init; } = new();  // the other things that changed with it
     public string Reason { get; init; } = "";
     public bool IsException { get; init; }               // saved although it clashed with another stay
+    public string EntityType { get; init; } = "";        // what the headline record is about (Stay, Payment, ...)
+    public int EntityId { get; init; }
+    public string Field { get; init; } = "";             // e.g. Created, MovedOut, Recorded
+    public List<string> AllFields { get; init; } = new(); // every "EntityType/Field" saved by this action
+    public List<AuditItem> Records { get; init; } = new(); // the stored records of this action, oldest first
 }
 
 // Turns the technical records of the change history into plain sentences and groups them by action.
@@ -26,7 +32,7 @@ public sealed class HistoryEvent
 public static class AuditWording
 {
     public const string AllCategories = "Everything";
-    public static readonly string[] Categories = { AllCategories, "Stay", "Billing", "Payment", "Account", "Security" };
+    public static readonly string[] Categories = { AllCategories, "Stay", "Billing", "Payment", "Rooms", "Account", "Security" };
 
     // ---------- Small formatting helpers ----------
 
@@ -80,6 +86,43 @@ public static class AuditWording
         return text;
     }
 
+    // A bed is stored as "Room 101 / Bed A, rent 850.00". In words: "Room 101 / Bed A, rent ₱850.00".
+    private static readonly Regex BedPattern = new(@"^(?<bed>.*), rent (?<rent>-?[\d.]+)$", RegexOptions.Compiled);
+
+    public static string FriendlyBed(string? raw)
+    {
+        var match = BedPattern.Match((raw ?? "").Trim());
+        return match.Success
+            ? $"{match.Groups["bed"].Value}, rent {FriendlyMoney(match.Groups["rent"].Value)}"
+            : Empty(raw);
+    }
+
+    // A utility bill is stored as "Electricity 2026-11, 3200.00, Whole house".
+    // In words: "Electricity, November 2026, ₱3,200.00, Whole house".
+    private static readonly Regex BillPattern = new(
+        @"^(?<type>.+?) (?<month>\d{4}-\d{2}), (?<total>-?[\d.]+), (?<scope>.+)$", RegexOptions.Compiled);
+
+    public static string FriendlyBill(string? raw)
+    {
+        var match = BillPattern.Match((raw ?? "").Trim());
+        return match.Success
+            ? $"{match.Groups["type"].Value}, {FriendlyMonth(match.Groups["month"].Value)}, " +
+              $"{FriendlyMoney(match.Groups["total"].Value)}, {match.Groups["scope"].Value}"
+            : Empty(raw);
+    }
+
+    // Generated rent is stored as "3 charges, 4500.00". In words: "3 charges, ₱4,500.00".
+    private static readonly Regex GeneratedPattern = new(@"^(?<n>\d+) charges?, (?<amount>-?[\d.]+)$", RegexOptions.Compiled);
+
+    public static string FriendlyGenerated(string? raw)
+    {
+        var match = GeneratedPattern.Match((raw ?? "").Trim());
+        return match.Success
+            ? $"{Fmt.Count(int.Parse(match.Groups["n"].Value, CultureInfo.InvariantCulture), "charge")}, " +
+              FriendlyMoney(match.Groups["amount"].Value)
+            : Empty(raw);
+    }
+
     // "2026-11" becomes "November 2026".
     public static string FriendlyMonth(string? key) =>
         DateTime.TryParseExact((key ?? "").Trim() + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture,
@@ -117,9 +160,10 @@ public static class AuditWording
 
     public static string CategoryOf(string entityType) => entityType switch
     {
-        "Stay" => "Stay",
+        "Stay" or "Tenant" => "Stay",
         "Charge" or "UtilityBill" => "Billing",
         "Payment" => "Payment",
+        "Room" or "Bed" => "Rooms",
         "Account" => "Account",
         "Security" => "Security",
         _ => "Other"
@@ -148,7 +192,53 @@ public static class AuditWording
                     _ => $"{field}: {Empty(a.OldValue)} to {Empty(a.NewValue)}"
                 };
 
+            case "Tenant":
+                return field == "Added"
+                    ? $"Tenant added: {Empty(a.NewValue)}"
+                    : $"Tenant's {field.ToLowerInvariant()} changed from {Empty(a.OldValue)} to {Empty(a.NewValue)}";
+
+            case "Room":
+                return field switch
+                {
+                    "Added" => $"Room added: {Empty(a.NewValue)}",
+                    "Activated" => $"Room activated: {Empty(a.NewValue)}",
+                    "Deactivated" => $"Room deactivated: {Empty(a.NewValue)}",
+                    "Maintenance started" => $"Room maintenance started: {Empty(a.NewValue)}",
+                    "Maintenance ended" => $"Room maintenance ended: {Empty(a.NewValue)}",
+                    "Hidden" => $"Room hidden from the list: {Empty(a.NewValue)}",
+                    "Shown again" => $"Room shown in the list again: {Empty(a.NewValue)}",
+                    "Room name" => $"Room name changed from {Empty(a.OldValue)} to {Empty(a.NewValue)}",
+                    "Floor" => $"Room floor changed from {Empty(a.OldValue)} to {Empty(a.NewValue)}",
+                    "Notes" => $"Room notes changed from {Empty(a.OldValue)} to {Empty(a.NewValue)}",
+                    _ => $"{field}: {Empty(a.OldValue)} to {Empty(a.NewValue)}"
+                };
+
+            case "Bed":
+                return field switch
+                {
+                    "Added" => $"Bed added: {FriendlyBed(a.NewValue)}",
+                    "Activated" => $"Bed activated: {Empty(a.NewValue)}",
+                    "Deactivated" => $"Bed deactivated: {Empty(a.NewValue)}",
+                    "Hidden" => $"Bed hidden from the list: {Empty(a.NewValue)}",
+                    "Shown again" => $"Bed shown in the list again: {Empty(a.NewValue)}",
+                    "Maintenance started" => $"Maintenance started: {Empty(a.NewValue)}",
+                    "Maintenance ended" => $"Maintenance ended: {Empty(a.NewValue)}",
+                    "Bed label" => $"Bed label changed from {Empty(a.OldValue)} to {Empty(a.NewValue)}",
+                    "Monthly rent" => $"Bed monthly rent changed from {FriendlyMoney(a.OldValue)} to {FriendlyMoney(a.NewValue)}",
+                    _ => $"{field}: {Empty(a.OldValue)} to {Empty(a.NewValue)}"
+                };
+
+            case "Backup":
+                return field == "Created" ? $"Backup created: {Empty(a.NewValue)}" : field;
+
             case "Payment":
+                if (field == "Recorded") return $"Payment recorded: {FriendlyMoney(a.NewValue)}";
+                if (field == "Voided") return $"Payment voided: {FriendlyMoney(a.OldValue)}";
+                if (field == "Restored") return $"Payment restored: {FriendlyMoney(a.NewValue)}";
+                if (field == "Payment date")
+                    return $"Payment date changed from {FriendlyDate(a.OldValue)} to {FriendlyDate(a.NewValue)}";
+                if (field is "Method" or "Reference no." or "Remarks")
+                    return $"Payment {field.ToLowerInvariant()} changed from {Empty(a.OldValue)} to {Empty(a.NewValue)}";
                 return field == "Receipt printed"
                     ? $"Receipt {Empty(a.NewValue)} printed" +
                       (a.Reason.Contains("Duplicate", StringComparison.OrdinalIgnoreCase) ? " (duplicate copy)" : "")
@@ -172,6 +262,16 @@ public static class AuditWording
             case "UtilityBill":
                 if (field == "Split") return "Utility bill split between tenants";
                 if (field == "Split undone") return "Utility bill split undone";
+                if (field == "Added") return $"Utility bill added: {FriendlyBill(a.NewValue)}";
+                if (field == "Deleted") return $"Utility bill deleted: {FriendlyBill(a.OldValue)}";
+                if (field == "Voided") return $"Utility bill voided: {Empty(a.OldValue)}";
+                if (field == "Restored") return $"Utility bill restored: {Empty(a.NewValue)}";
+                if (field == "Utility type")
+                    return $"Utility type changed from {Empty(a.OldValue)} to {Empty(a.NewValue)}";
+                if (field == "Total bill")
+                    return $"Utility bill total changed from {FriendlyMoney(a.OldValue)} to {FriendlyMoney(a.NewValue)}";
+                if (field == "Due date")
+                    return $"Utility bill due date changed from {FriendlyDate(a.OldValue)} to {FriendlyDate(a.NewValue)}";
                 return Labelled(a, field);
 
             default: // Charge
@@ -195,6 +295,7 @@ public static class AuditWording
             "description" => $"{Cap(what)} details changed from {Empty(a.OldValue)} to {Empty(a.NewValue)}",
             "due date" => $"{Cap(what)} due date changed from {FriendlyDate(a.OldValue)} to {FriendlyDate(a.NewValue)}",
             "restored" => $"{Cap(what)} was restored (it had been voided)",
+            "generated" => $"{Cap(what)} generated: {FriendlyGenerated(a.NewValue)}",
             "voided" or "share voided" => $"{Cap(what)} was voided" +
                 (decimal.TryParse((a.OldValue ?? "").Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out _)
                     ? $" ({FriendlyMoney(a.OldValue)})" : ""),
@@ -254,7 +355,12 @@ public static class AuditWording
                 Title = Describe(main),
                 Details = details,
                 Reason = ReasonText(main.Reason),
-                IsException = current.Any(a => a.IsException)
+                IsException = current.Any(a => a.IsException),
+                EntityType = main.EntityType,
+                EntityId = main.EntityId,
+                Field = main.Field,
+                AllFields = oldestFirst.Select(a => a.EntityType + "/" + a.Field).ToList(),
+                Records = oldestFirst
             });
             current = new List<AuditItem>();
         }

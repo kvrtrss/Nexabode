@@ -5,13 +5,6 @@ using Nexabode.Services;
 
 namespace Nexabode.Views;
 
-public class BedChoice
-{
-    public int Id { get; set; }
-    public string Display { get; set; } = "";
-    public decimal Rate { get; set; }
-}
-
 public class MoveInResult
 {
     public int BedId { get; set; }
@@ -37,6 +30,7 @@ public partial class StayDialog : Window
         TitleText.Text = title;
         OkButton.Content = okText;
 
+        RequiredNote.Visibility = isMoveIn ? Visibility.Visible : Visibility.Collapsed;   // only the move-in form marks required fields
         MoveInPanel.Visibility = isMoveIn ? Visibility.Visible : Visibility.Collapsed;
         MoveOutPanel.Visibility = isMoveIn ? Visibility.Collapsed : Visibility.Visible;
 
@@ -61,8 +55,8 @@ public partial class StayDialog : Window
         {
             _validateIn = validate
         };
-        dialog.BedCombo.ItemsSource = beds;
-        dialog.BedCombo.SelectedIndex = beds.Count > 0 ? 0 : -1;
+        BedPicker.Fill(dialog.BedCombo, beds);
+        dialog.BedCombo.SelectedItem = beds.FirstOrDefault(b => b.IsFree) ?? beds.FirstOrDefault();   // a free bed first, else the first one
         dialog.MoveInDate.SelectedDate = DateTime.Today;
         if (owner != null) dialog.Owner = owner;
         return dialog.ShowDialog() == true ? dialog._inResult : null;
@@ -97,7 +91,7 @@ public partial class StayDialog : Window
         {
             if (BedCombo.SelectedItem is not BedChoice bed) { Fail("Choose a bed."); return; }
             if (MoveInDate.SelectedDate is not DateTime date) { Fail("Choose the move-in date."); return; }
-            if (!TryMoney(RentBox.Text, out var rent)) { Fail("Enter the monthly rent as a number (e.g. 1500)."); return; }
+            if (!TryMoney(RentBox.Text, out var rent)) { Fail("Enter the monthly rent as a number."); return; }
             DateOnly? moveOut = null;
             if (NewMoveOutDate.SelectedDate is DateTime outDate) moveOut = DateOnly.FromDateTime(outDate);
             if (!StayRules.IsValidRange(DateOnly.FromDateTime(date), moveOut))
@@ -106,11 +100,25 @@ public partial class StayDialog : Window
                 return;
             }
 
-            decimal deposit = 0;
-            if (DepositBox.Text.Trim() != "" && !TryMoney(DepositBox.Text, out deposit))
+            // The deposit has to be filled in. Enter 0 for a tenant who is not paying one, so it is always a choice
+            // and never forgotten. (No law requires a deposit, and none requires a particular amount.)
+            if (!TryMoney(DepositBox.Text, out var deposit))
             {
-                Fail("Enter the deposit as a number, or leave it blank.");
+                Fail("Enter the deposit as a number. Enter 0 if the tenant is not paying one.");
                 return;
+            }
+
+            // The Rent Control Act (RA 9653, Section 7) says a landlord may not demand more than 2 months' deposit
+            // for a residential unit it covers. Ask before going over it; the owner may know it does not apply.
+            if (deposit > Math.Round(rent, 2) * 2)
+            {
+                var ask = ConfirmActionDialog.YesNo(
+                    $"The deposit ({Fmt.Peso(Math.Round(deposit, 2))}) is more than 2 months' rent ({Fmt.Peso(Math.Round(rent, 2) * 2)}).\n\n" +
+                    "For a residential unit covered by the Rent Control Act (RA 9653, Section 7), a landlord may not demand more than 2 months' deposit. " +
+                    "Boarding houses, rooms and bedspaces are covered when the monthly rent is within the limit set for the year.\n\n" +
+                    "Continue with this amount?",
+                    "Deposit above 2 months' rent", confirmText: "Continue");
+                if (ask != MessageBoxResult.Yes) return;
             }
 
             var result = new MoveInResult

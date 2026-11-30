@@ -21,6 +21,13 @@ public static class NoticePanel
         _ => null
     };
 
+    // A notice that leads to Settings opens the tab it is about: the second Owner tip is on Account, the rest (backup) on Data.
+    public static void PrepareTarget(Notice notice)
+    {
+        if (notice.Target == NoticeTarget.Settings)
+            SettingsPage.PendingTab = notice.Key.StartsWith("owners", StringComparison.Ordinal) ? "Account" : "Data";
+    }
+
     private static Brush Res(string key) => (Brush)Application.Current.FindResource(key);
 
     private static Style? MutedStyle => Application.Current.TryFindResource("MutedText") as Style;
@@ -75,7 +82,7 @@ public static class NoticePanel
         text.Children.Add(new TextBlock
         {
             Text = n.Category,
-            FontSize = 11,
+            FontSize = 12,
             FontWeight = FontWeights.SemiBold,
             Foreground = Res(n.Tone + "Brush"),
             Opacity = isRead ? 0.5 : 1
