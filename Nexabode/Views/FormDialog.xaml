@@ -14,9 +14,12 @@
                    Visibility="Collapsed" Margin="0,0,0,12" />
         <StackPanel x:Name="FieldPanel" Margin="0,10,0,0" />
         <controls:InlineError x:Name="ErrorText" Visibility="Collapsed" Margin="0,0,0,8" />
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
-            <ui:Button Content="Cancel" IsCancel="True" Margin="0,0,8,0" />
-            <ui:Button x:Name="OkButton" Appearance="Primary" IsDefault="True" Click="Ok_Click" />
-        </StackPanel>
+        <Grid Margin="0,8,0,0">
+            <controls:RequiredNote x:Name="RequiredNote" HorizontalAlignment="Left" Visibility="Collapsed" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <ui:Button Content="Cancel" IsCancel="True" Margin="0,0,8,0" />
+                <ui:Button x:Name="OkButton" Appearance="Primary" IsDefault="True" Click="Ok_Click" />
+            </StackPanel>
+        </Grid>
     </StackPanel>
 </Window>

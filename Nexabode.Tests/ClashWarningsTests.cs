@@ -17,7 +17,7 @@ public class ClashWarningsTests
         var text = ClashWarnings.TenantBedWarning("Room 101 / Bed 1", new[] { "Joseph" }, isOwner: true);
         Assert.Contains("Room 101 / Bed 1 is also booked for Joseph", text);
         Assert.Contains("Edit this stay", text);
-        Assert.Contains("Remove this stay", text);
+        Assert.Contains("Cancel this stay", text);
     }
 
     [Fact]
@@ -25,7 +25,7 @@ public class ClashWarningsTests
     {
         var text = ClashWarnings.TenantBedWarning("Room 101 / Bed 1", new[] { "Joseph" }, isOwner: false);
         Assert.Contains("ask an Owner", text);
-        Assert.DoesNotContain("Remove this stay", text);
+        Assert.DoesNotContain("Cancel this stay", text);
     }
 
     [Theory]
@@ -49,11 +49,11 @@ public class ClashWarningsTests
     {
         var owner = ClashWarnings.RoomAdvice(isOwner: true);
         Assert.Contains("Edit this stay", owner);
-        Assert.Contains("Remove this stay", owner);
+        Assert.Contains("Cancel this stay", owner);
 
         var staff = ClashWarnings.RoomAdvice(isOwner: false);
         Assert.Contains("ask an Owner", staff);
-        Assert.DoesNotContain("Remove this stay", staff);
+        Assert.DoesNotContain("Cancel this stay", staff);
     }
 
     [Fact]

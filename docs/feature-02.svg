@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="288" height="150" viewBox="0 0 288 150" role="img" aria-label="Rooms + Beds: Available / occupied / reserved; Search, filters, status badges; Deactivate, keep history">
-<title>Rooms + Beds: Available / occupied / reserved; Search, filters, status badges; Deactivate, keep history</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="150" viewBox="0 0 288 150" role="img" aria-label="Rooms + Beds: Available / occupied / maintenance; Search, filters, status badges; Hide or deactivate, keep history">
+<title>Rooms + Beds: Available / occupied / maintenance; Search, filters, status badges; Hide or deactivate, keep history</title>
 <style>
   .m { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; }
   .n { font-family: Impact, 'Arial Black', 'Helvetica Neue', Arial, sans-serif; }
@@ -11,7 +11,7 @@
 <g transform="translate(244,18)" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M0 14V2M0 10H17V14M17 10V6a3 3 0 0 0-3-3H7v7"/></g>
 <text class="m" x="20" y="60" fill="#000000" font-size="13" font-weight="700" letter-spacing="1">ROOMS + BEDS</text>
 <line x1="20" y1="70" x2="260" y2="70" stroke="#000000" stroke-width="1.5"/>
-<text class="m" x="20" y="92" fill="#5c5c5c" font-size="10.5">Available / occupied / reserved</text>
+<text class="m" x="20" y="92" fill="#5c5c5c" font-size="10.5">Available / occupied / maintenance</text>
 <text class="m" x="20" y="109" fill="#5c5c5c" font-size="10.5">Search, filters, status badges</text>
-<text class="m" x="20" y="126" fill="#5c5c5c" font-size="10.5">Deactivate, keep history</text>
+<text class="m" x="20" y="126" fill="#5c5c5c" font-size="10.5">Hide or deactivate, keep history</text>
 </svg>

@@ -13,7 +13,9 @@ namespace Nexabode.Views;
 public partial class DashboardPage : Page
 {
     private record CalEvent(DateOnly Date, string Kind, string Title, string Detail, decimal? Amount);
-    private record ActivityItem(DateOnly Date, string Title, string Detail, decimal? Amount, string Tone,
+    // 'When' is the moment the action was done. 'HasTime' is false only for payments recorded before the
+    // history kept them, where just the payment date is known.
+    private record ActivityItem(DateTime When, bool HasTime, string Title, string Detail, decimal? Amount, string Tone,
                                 Wpf.Ui.Controls.SymbolRegular Icon);
 
     private DateOnly _month;       // first day of the month shown in the calendar
@@ -23,6 +25,12 @@ public partial class DashboardPage : Page
     public DashboardPage()
     {
         InitializeComponent();
+
+        // The summary boxes open the page behind their number.
+        LinkCard(OccupancyCard, typeof(RoomsPage), "Open Rooms & Beds");
+        LinkCard(BedsCard, typeof(RoomsPage), "Open Rooms & Beds");
+        LinkCard(CollectedCard, typeof(PaymentsPage), "Open Payments");
+        LinkCard(OutstandingCard, typeof(BillingPage), "Open Billing Charges");
         Loaded += (_, _) => Setup();
     }
 
@@ -31,7 +39,11 @@ public partial class DashboardPage : Page
     private void Go(Type page) => (Window.GetWindow(this) as MainWindow)?.NavigateTo(page);
 
     private void AddTenant_Click(object sender, RoutedEventArgs e) => Go(typeof(TenantsPage));
-    private void RecordPayment_Click(object sender, RoutedEventArgs e) => Go(typeof(PaymentsPage));
+    private void RecordPayment_Click(object sender, RoutedEventArgs e)
+    {
+        PaymentsPage.OpenFormOnLoad = true;   // the Payments page opens the Record payment window itself
+        Go(typeof(PaymentsPage));
+    }
     private void GenerateRent_Click(object sender, RoutedEventArgs e) => Go(typeof(RentBillingPage));
     private void AddUtility_Click(object sender, RoutedEventArgs e) => Go(typeof(UtilityBillsPage));
 
@@ -41,7 +53,7 @@ public partial class DashboardPage : Page
     private static bool _setupHidden;
 
     // 'Urgent' steps are the first-time setup; the rest are gentle tips.
-    private sealed record SetupStep(string Line, string Button, Func<bool> Do, bool Urgent,
+    private sealed record SetupStep(string Line, string Why, string Button, Func<bool> Do, bool Urgent,
                                     string? SecondaryButton = null, Action? Secondary = null);
 
     private SetupStep? _nextStep;
@@ -50,44 +62,25 @@ public partial class DashboardPage : Page
     {
         var steps = new List<SetupStep>();
 
-        var needRecovery = !AuthService.HasRecoveryCode(Session.UserId);
-        var needEmergency = Session.IsOwner && !AuthService.HasEmergencyKey();
-        if (needRecovery || needEmergency)
-        {
-            var line = needRecovery && needEmergency ? "Save your recovery code and emergency access key"
-                     : needRecovery ? "Save your recovery code"
-                     : "Save your emergency access key";
-            steps.Add(new SetupStep(line, "Save my recovery codes",
-                () => SetupCodesDialog.RunFirstTime(Window.GetWindow(this)), Urgent: true));
-        }
+        if (Session.IsOwner && !AuthService.HasEmergencyKey())
+            steps.Add(new SetupStep("Save your Owner recovery key",
+                "It is the only way back in if an Owner forgets their password.",
+                "Save my recovery key",
+                () => RecoveryCodeDialog.OfferIfMissing(Window.GetWindow(this)), Urgent: true));
 
         if (BackupReminder.IsDue)
         {
             var days = BackupReminder.DaysSinceBackup();
             steps.Add(days == null
-                ? new SetupStep("Make your first backup", "Go to Settings", GoToSettings, Urgent: true)
-                : new SetupStep($"Refresh your backup (the last one was {days} day(s) ago)", "Go to Settings",
-                                GoToSettings, Urgent: false));
+                ? new SetupStep("Make your first backup",
+                    "Your records live only on this computer. A backup protects them if it breaks or is lost.",
+                    "Go to backup settings", GoToSettings, Urgent: true)
+                : new SetupStep($"Your last backup was {Fmt.Count(days.Value, "day")} ago",
+                    "Make a fresh one so your recent records are protected.",
+                    "Go to backup settings", GoToSettings, Urgent: false));
         }
 
-        // The reset-phrase suggestion is only a tip, so it waits until everything else is done.
-        // The second-Owner tip below then waits for this one, so only one tip shows at a time.
-        if (steps.Count == 0 && Session.IsOwner && !AppSettings.Load().HideResetPhraseTip && !AuthService.HasResetPhrase())
-        {
-            steps.Add(new SetupStep("Optional: set a reset phrase, an easier-to-remember way back in if nobody can sign in",
-                "Set a reset phrase", SetResetPhrase, Urgent: false,
-                SecondaryButton: "Not needed", Secondary: () => AppSettings.Update(x => x.HideResetPhraseTip = true)));
-        }
-
-        // The second-Owner suggestion is only a tip, so it waits until everything else is done.
-        if (steps.Count == 0 && Session.IsOwner && !AppSettings.Load().HideSecondOwnerTip)
-        {
-            using var db = new AppDbContext();
-            if (AccountService.OwnerCount(db) < 2)
-                steps.Add(new SetupStep("Optional: add a second Owner, so either one can help the other get back in",
-                    "Add an Owner", GoToSettings, Urgent: false,
-                    SecondaryButton: "Not needed", Secondary: () => AppSettings.Update(x => x.HideSecondOwnerTip = true)));
-        }
+        // Optional tips (such as adding a second Owner) are not shown here. They live on the Notifications page.
 
         SetupRows.Children.Clear();
         _nextStep = steps.Count > 0 ? steps[0] : null;
@@ -97,6 +90,8 @@ public partial class DashboardPage : Page
             return;
         }
 
+        // The banner leads with the first thing to do and why; anything else waiting is mentioned below it.
+        var first = steps[0];
         var urgent = steps.Any(x => x.Urgent);
         if (urgent)
         {
@@ -105,8 +100,6 @@ public partial class DashboardPage : Page
             SetupIcon.Foreground = Res("WarningBrush");
             SetupIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.ShieldError24;
             SetupCard.Resources["SetupAccent"] = new SolidColorBrush(Color.FromRgb(0xB4, 0x53, 0x09));   // deep amber, readable with white text
-            SetupTitle.Text = "A few important steps are still waiting";
-            SetupSubtitle.Text = "Finish setting up now for peace of mind and to keep your data safe. It only takes a few minutes.";
         }
         else
         {
@@ -115,14 +108,14 @@ public partial class DashboardPage : Page
             SetupIcon.Foreground = Res("InfoBrush");
             SetupIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.Shield24;
             SetupCard.Resources["SetupAccent"] = new SolidColorBrush(Color.FromRgb(0x03, 0x69, 0xA1));   // deep blue
-            SetupTitle.Text = "A quick reminder";
-            SetupSubtitle.Text = "Nothing is wrong. This is just a friendly nudge.";
         }
+        SetupTitle.Text = first.Line;
+        SetupSubtitle.Text = first.Why;
 
-        foreach (var step in steps)
+        foreach (var step in steps.Skip(1))
             SetupRows.Children.Add(new TextBlock
             {
-                Text = "\u2022  " + step.Line,
+                Text = "Also: " + step.Line,
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 2, 0, 0),
                 Foreground = Res("AppTextBrush")
@@ -147,19 +140,9 @@ public partial class DashboardPage : Page
         ShowSetupCard();
     }
 
-    // Asks for the password again, as Settings does, then opens the reset phrase window.
-    private bool SetResetPhrase()
-    {
-        var owner = Window.GetWindow(this);
-        if (!ConfirmPasswordDialog.Ask(owner, Session.Administrator,
-                "Enter your password to set the reset phrase. The phrase can be used to regain access when nobody can sign in."))
-            return false;
-
-        return ResetPhraseDialog.Ask(owner, Session.Administrator);
-    }
-
     private bool GoToSettings()
     {
+        SettingsPage.PendingTab = "Data";   // the setup steps that lead here are about backups
         Go(typeof(SettingsPage));
         return false;
     }
@@ -194,9 +177,9 @@ public partial class DashboardPage : Page
         var monthStart = new DateOnly(today.Year, today.Month, 1);
         var lastStart = monthStart.AddMonths(-1);
 
-        using var db = new AppDbContext();
+        using var db = AppDb.Create();
 
-        var totalBeds = db.Beds.Count(b => b.IsActive && b.Room.IsActive && !b.IsMaintenance);
+        var totalBeds = db.Beds.Count(b => b.IsActive && b.Room.IsActive && !b.IsMaintenance && !b.Room.IsMaintenance);
         var occupied = db.Occupancies.CurrentOrUpcoming().Select(o => o.BedId).Distinct().Count();
         var vacant = Math.Max(0, totalBeds - occupied);
         var rate = totalBeds == 0 ? 0 : occupied * 100.0 / totalBeds;
@@ -211,8 +194,8 @@ public partial class DashboardPage : Page
         OccupancyCard.Tone = "Info";
 
         BedsCard.Value = $"{occupied} / {totalBeds}";
-        BedsCard.Caption = $"{vacant} bed(s) available";
-        BedsCard.Tone = "Success";
+        BedsCard.Caption = $"{Fmt.Count(vacant, "bed")} available";
+        BedsCard.Tone = vacant > 0 ? "Success" : "Neutral";
 
         // Money is summed in C# because SQLite can't add up decimal columns.
         var payments = db.Payments.Where(p => p.PaymentDate >= lastStart && !p.IsVoided).ToList();
@@ -240,7 +223,7 @@ public partial class DashboardPage : Page
         var overdueCount = openBalances.Count(x => x.DueDate < today);
 
         OutstandingCard.Value = Fmt.Peso(openBalances.Sum(x => x.Balance));
-        OutstandingCard.Caption = overdueCount > 0 ? $"{overdueCount} overdue charge(s)" : "Nothing overdue";
+        OutstandingCard.Caption = overdueCount > 0 ? Fmt.Count(overdueCount, "overdue charge") : "Nothing overdue";
         OutstandingCard.Tone = overdueCount > 0 ? "Danger" : "Success";
     }
 
@@ -276,7 +259,7 @@ public partial class DashboardPage : Page
     private List<CalEvent> LoadMonthEvents(DateOnly first, DateOnly last)
     {
         var events = new List<CalEvent>();
-        using var db = new AppDbContext();
+        using var db = AppDb.Create();
 
         var charges = db.Charges
     .Include(c => c.Allocations)
@@ -333,7 +316,7 @@ public partial class DashboardPage : Page
 
         var offset = ((int)_month.DayOfWeek + 6) % 7;   // Monday-first
         for (var i = 0; i < offset; i++)
-            DayGrid.Children.Add(new Border { Height = 54 });
+            DayGrid.Children.Add(new Border { Height = 40 });
 
         var days = DateTime.DaysInMonth(_month.Year, _month.Month);
         for (var d = 1; d <= days; d++)
@@ -360,7 +343,7 @@ public partial class DashboardPage : Page
             Width = 30,
             Height = 30,
             CornerRadius = new CornerRadius(15),
-            Background = isToday ? Res("AppPrimaryBrush")
+            Background = isToday ? Res("AppPrimaryStrongBrush")
                        : isSelected ? Res("AppBorderBrush")
                        : Brushes.Transparent,
             Child = number
@@ -389,7 +372,7 @@ public partial class DashboardPage : Page
 
         var cell = new Border
         {
-            Height = 54,
+            Height = 40,
             Background = Brushes.Transparent,
             Cursor = Cursors.Hand,
             Child = stack
@@ -470,52 +453,210 @@ public partial class DashboardPage : Page
 
     // ---------- Recent activity ----------
 
+    private void LinkCard(FrameworkElement card, Type page, string tip)
+    {
+        card.Cursor = Cursors.Hand;
+        card.ToolTip = tip;
+        card.MouseLeftButtonUp += (_, _) => (Window.GetWindow(this) as MainWindow)?.NavigateTo(page);
+    }
+
+    // Recent activity = the latest things actually DONE in the system, newest first. It reads the change history,
+    // which stamps every action with the moment it happened, so a move-out entered today is on top even when
+    // its move-out date is last week or next week. Payments made before the history recorded them are added
+    // by their payment date so nothing from before this version goes missing.
     private void LoadActivity()
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var cutoff = today.AddDays(-45);
+        var now = Clock.Now;
         var items = new List<ActivityItem>();
 
-        using var db = new AppDbContext();
+        using var db = AppDb.Create();
 
-        foreach (var p in db.Payments.Include(p => p.Tenant).ToList().Where(p => p.PaymentDate >= cutoff && !p.IsVoided))
-            items.Add(new ActivityItem(p.PaymentDate, "PAYMENT RECEIVED",
-                p.Tenant.FullName + (string.IsNullOrWhiteSpace(p.Method) ? "" : $" ({p.Method})"),
-                p.Amount, "Success", Wpf.Ui.Controls.SymbolRegular.Money24));
+        var entries = db.AuditLog.AsNoTracking()
+            .OrderByDescending(a => a.Id).Take(400).ToList();
+        var events = AuditWording.Group(entries.Select(a => new AuditItem(
+            a.Id, a.ChangedAt, a.Administrator, a.EntityType, a.Field, a.OldValue, a.NewValue,
+            a.Reason, a.IsConflictException, a.TenantId, a.EntityId)));
 
-        var stays = db.Occupancies
-            .Include(o => o.Tenant)
+        var tenantNames = db.Tenants.AsNoTracking().ToDictionary(t => t.Id, t => t.FullName);
+        var stays = db.Occupancies.AsNoTracking()
             .Include(o => o.Bed).ThenInclude(b => b.Room)
-            .ToList();
-        foreach (var s in stays)
+            .ToDictionary(o => o.Id, o => $"{o.Bed.Room.RoomName} / {o.Bed.BedLabel}");
+        var payments = db.Payments.AsNoTracking()
+            .ToDictionary(p => p.Id, p => (p.Amount, p.Method));
+
+        string Who(HistoryEvent e) =>
+            e.TenantId is int id && tenantNames.TryGetValue(id, out var n) ? n : "";
+        string WhoWhere(HistoryEvent e)
         {
-            var bed = $"{s.Bed.Room.RoomName} / {s.Bed.BedLabel}";
-            if (s.MoveInDate >= cutoff && s.MoveInDate <= today)
-                items.Add(new ActivityItem(s.MoveInDate, "TENANT MOVED IN", $"{s.Tenant.FullName}, {bed}", null, "Occupied",
-                    Wpf.Ui.Controls.SymbolRegular.PersonArrowRight24));
-            if (s.MoveOutDate is DateOnly mo && mo >= cutoff && mo <= today)
-                items.Add(new ActivityItem(mo, "TENANT MOVED OUT", $"{s.Tenant.FullName}, {bed}", null, "Neutral",
-                    Wpf.Ui.Controls.SymbolRegular.PersonArrowLeft24));
+            var who = Who(e);
+            var where = e.EntityType == "Stay" && stays.TryGetValue(e.EntityId, out var b) ? b : "";
+            return who == "" ? where : where == "" ? who : $"{who}, {where}";
         }
 
-        var overdue = db.Charges
-            .Include(c => c.Allocations)
-            .Include(c => c.Occupancy).ThenInclude(o => o.Tenant)
-            .ToList()
-            .Select(c => new { Charge = c, Balance = c.Amount - c.Allocations.Sum(a => a.AmountApplied) })
-            .Where(x => x.Charge.DueDate < today && x.Balance > 0)
-            .OrderByDescending(x => x.Charge.DueDate)
-            .Take(3);
-        foreach (var x in overdue)
+        // A move-out is saved as two records (the date, then the confirmation). Show it once.
+        var movedOut = events.Where(e => e.AllFields.Contains("Stay/MovedOut")).ToList();
+
+        void Add(HistoryEvent e, string title, string detail, decimal? amount, string tone,
+                 Wpf.Ui.Controls.SymbolRegular icon) =>
+            items.Add(new ActivityItem(e.When, true, title, detail, amount, tone, icon));
+
+        // "Ana Cruz: the sentence", and "(+2 more)" when the same action changed other things too.
+        string Joined(HistoryEvent e)
         {
-            var late = today.DayNumber - x.Charge.DueDate.DayNumber;
-            items.Add(new ActivityItem(x.Charge.DueDate, "CHARGE OVERDUE",
-                $"{x.Charge.Occupancy.Tenant.FullName}, {late} day(s) overdue", x.Balance, "Danger",
-                Wpf.Ui.Controls.SymbolRegular.Warning24));
+            var more = e.Details.Count > 0 ? $" (+{e.Details.Count} more)" : "";
+            return (Who(e) == "" ? e.Title : Who(e) + ": " + e.Title) + more;
+        }
+        // "Room added: Room 101" becomes "Room 101".
+        static string AfterColon(string title)
+        {
+            var i = title.IndexOf(": ", StringComparison.Ordinal);
+            return i < 0 ? title : title[(i + 2)..];
+        }
+        static decimal Money(string? text) =>
+            decimal.TryParse((text ?? "").Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var m) ? m : 0m;
+
+        foreach (var e in events)
+        {
+            // Sign-in, password and account changes stay in Settings > Change history only.
+            if (e.Category is "Account" or "Security") continue;
+            var fields = e.AllFields;
+
+            // ----- Payments -----
+            if (fields.Contains("Payment/Recorded") && payments.TryGetValue(e.EntityId, out var made))
+            {
+                var fromDeposit = made.Method == "Deposit";
+                Add(e, fromDeposit ? "Deposit applied" : "Payment received",
+                    Who(e) + (fromDeposit || string.IsNullOrWhiteSpace(made.Method) ? "" : $" ({made.Method})"),
+                    made.Amount, "Success", Wpf.Ui.Controls.SymbolRegular.Money24);
+            }
+            else if (fields.Contains("Payment/Voided"))
+                Add(e, "Payment voided", Who(e),
+                    payments.TryGetValue(e.EntityId, out var gone) ? gone.Amount : null,
+                    "Danger", Wpf.Ui.Controls.SymbolRegular.Warning24);
+            else if (e.EntityType == "Payment" && fields.Any(f => f is "Payment/Payment date" or "Payment/Method"
+                                                                  or "Payment/Reference no." or "Payment/Remarks"))
+                Add(e, "Payment edited", Joined(e),
+                    payments.TryGetValue(e.EntityId, out var edited) ? edited.Amount : null,
+                    "Info", Wpf.Ui.Controls.SymbolRegular.Edit24);
+
+            // ----- Stays -----
+            else if (fields.Contains("Stay/MovedOut"))
+                Add(e, "Tenant moved out", WhoWhere(e), null, "Neutral", Wpf.Ui.Controls.SymbolRegular.PersonArrowLeft24);
+            else if (fields.Contains("Stay/MoveOutDate"))
+            {
+                if (movedOut.Any(m => m.TenantId == e.TenantId && Math.Abs((m.When - e.When).TotalSeconds) <= 5))
+                    continue;   // already shown as "Tenant moved out"
+                var cancelled = e.Reason.StartsWith("Reservation cancelled", StringComparison.OrdinalIgnoreCase);
+                Add(e, cancelled ? "Reservation cancelled" : "Move-out scheduled", WhoWhere(e), null, "Neutral",
+                    Wpf.Ui.Controls.SymbolRegular.PersonArrowLeft24);
+            }
+            else if (fields.Contains("Stay/Created"))
+                Add(e, "Tenant moved in", WhoWhere(e), null, "Occupied", Wpf.Ui.Controls.SymbolRegular.PersonArrowRight24);
+            else if (fields.Contains("Stay/Removed") || fields.Contains("Stay/Cancelled"))
+                Add(e, "Stay removed", Who(e), null, "Neutral", Wpf.Ui.Controls.SymbolRegular.PersonArrowLeft24);
+
+            // ----- Deposits (kept on the stay, but they are money events) -----
+            else if (fields.Contains("Stay/DepositRefunded") &&
+                     (e.Reason.StartsWith("Deposit refunded", StringComparison.OrdinalIgnoreCase) ||
+                      e.Reason.StartsWith("Refund undone", StringComparison.OrdinalIgnoreCase)))
+            {
+                var moved = Math.Abs(e.Records.Where(r => r.Field == "DepositRefunded")
+                                              .Sum(r => Money(r.NewValue) - Money(r.OldValue)));
+                var undone = e.Reason.StartsWith("Refund undone", StringComparison.OrdinalIgnoreCase);
+                Add(e, undone ? "Deposit refund undone" : "Deposit refunded", Who(e), moved,
+                    undone ? "Info" : "Warning", Wpf.Ui.Controls.SymbolRegular.Money24);
+            }
+            else if (fields.Contains("Stay/Deposit") && e.Reason.StartsWith("Deposit edited", StringComparison.OrdinalIgnoreCase))
+                Add(e, "Deposit edited", Joined(e), null, "Info", Wpf.Ui.Controls.SymbolRegular.Edit24);
+
+            // ----- Tenants -----
+            else if (fields.Contains("Tenant/Added"))
+                Add(e, "Tenant added", Who(e), null, "Occupied", Wpf.Ui.Controls.SymbolRegular.Person24);
+            else if (e.EntityType == "Tenant")
+                Add(e, "Tenant details edited", Joined(e), null, "Info", Wpf.Ui.Controls.SymbolRegular.Edit24);
+            else if (e.EntityType == "Stay")
+                Add(e, "Stay updated", Joined(e), null, "Info", Wpf.Ui.Controls.SymbolRegular.Edit24);
+
+            // ----- Rooms and beds -----
+            else if (e.EntityType is "Room" or "Bed")
+            {
+                var kind = e.EntityType;   // "Room" or "Bed"
+                var title = e.Field switch
+                {
+                    "Added" => $"{kind} added",
+                    "Activated" => $"{kind} activated",
+                    "Deactivated" => $"{kind} deactivated",
+                    "Maintenance started" => "Maintenance started",
+                    "Maintenance ended" => "Maintenance ended",
+                    "Hidden" => $"{kind} hidden",
+                    "Shown again" => $"{kind} shown again",
+                    _ => $"{kind} edited"
+                };
+                var isEdit = title.EndsWith("edited");
+                var tone = e.Field switch
+                {
+                    "Added" => "Occupied",
+                    "Deactivated" or "Hidden" => "Neutral",
+                    "Maintenance started" => "Warning",
+                    _ => "Info"
+                };
+                Add(e, title, isEdit ? e.Title + (e.Details.Count > 0 ? $" (+{e.Details.Count} more)" : "") : AfterColon(e.Title),
+                    null, tone, kind == "Room" ? Wpf.Ui.Controls.SymbolRegular.Building24 : Wpf.Ui.Controls.SymbolRegular.Bed24);
+            }
+
+            // ----- Utility bills -----
+            else if (e.EntityType == "UtilityBill")
+            {
+                var fld = e.Field;
+                if (fld == "Split") Add(e, "Utility bill split", e.Title, null, "Info", Wpf.Ui.Controls.SymbolRegular.Flash24);
+                else if (fld == "Split undone") Add(e, "Utility bill split undone", e.Title, null, "Info", Wpf.Ui.Controls.SymbolRegular.Flash24);
+                else if (fld == "Added") Add(e, "Utility bill added", AfterColon(e.Title), null, "Occupied", Wpf.Ui.Controls.SymbolRegular.Flash24);
+                else if (fld == "Deleted") Add(e, "Utility bill deleted", AfterColon(e.Title), null, "Neutral", Wpf.Ui.Controls.SymbolRegular.Flash24);
+                else if (fld is "Utility type" or "Total bill" or "Due date")
+                    Add(e, "Utility bill edited", Joined(e), null, "Info", Wpf.Ui.Controls.SymbolRegular.Edit24);
+                else Add(e, "Utility bill updated", e.Title, null, "Info", Wpf.Ui.Controls.SymbolRegular.Flash24);
+            }
+
+            // ----- Charges -----
+            else if (e.EntityType == "Charge" && e.Field.EndsWith(": generated"))
+                Add(e, "Rent generated", e.Title.Replace(" rent generated:", ":"), null, "Info",
+                    Wpf.Ui.Controls.SymbolRegular.Receipt24);
+            else if (e.EntityType == "Charge" && e.Field.EndsWith(": voided"))
+                Add(e, "Charge voided", Joined(e), null, "Warning", Wpf.Ui.Controls.SymbolRegular.Warning24);
+            else if (e.EntityType == "Charge" && e.Field.EndsWith(": restored"))
+                Add(e, "Charge restored", Joined(e), null, "Info", Wpf.Ui.Controls.SymbolRegular.Receipt24);
+            else if (e.EntityType == "Charge" && (e.Field.EndsWith(": amount") || e.Field.EndsWith(": description")
+                                                  || e.Field.EndsWith(": due date")))
+                Add(e, "Charge edited", Joined(e), null, "Info", Wpf.Ui.Controls.SymbolRegular.Edit24);
+            else if (e.Category == "Billing")
+                Add(e, "Billing updated", Joined(e), null, "Info", Wpf.Ui.Controls.SymbolRegular.Receipt24);
+
+            // ----- Backups -----
+            else if (e.EntityType == "Backup")
+                Add(e, "Backup created", AfterColon(e.Title), null, "Success", Wpf.Ui.Controls.SymbolRegular.Save24);
+
+            // Receipt prints and anything else are not activity worth a dashboard row.
+        }
+
+        // Payments from before the history recorded them: all that is known is the payment date.
+        var recordedIds = db.AuditLog.AsNoTracking()
+            .Where(a => a.EntityType == "Payment" && a.Field == "Recorded")
+            .Select(a => a.EntityId).ToHashSet();
+        var cutoff = DateOnly.FromDateTime(now).AddDays(-45);
+        foreach (var p in db.Payments.AsNoTracking().Include(p => p.Tenant).ToList()
+                     .Where(p => !p.IsVoided && p.PaymentDate >= cutoff && !recordedIds.Contains(p.Id))
+                     .OrderByDescending(p => p.Id))   // newest entered first among these
+        {
+            // The exact time was never stored, so rank it at the START of its day: any action with a real
+            // time (moved in, moved out, a new payment...) always comes above it, never the other way round.
+            var when = p.PaymentDate.ToDateTime(TimeOnly.MinValue);
+            items.Add(new ActivityItem(when, false, "Payment received",
+                p.Tenant.FullName + (string.IsNullOrWhiteSpace(p.Method) ? "" : $" ({p.Method})"),
+                p.Amount, "Success", Wpf.Ui.Controls.SymbolRegular.Money24));
         }
 
         ActivityList.Children.Clear();
-        var latest = items.OrderByDescending(i => i.Date).Take(7).ToList();
+        var latest = items.OrderByDescending(i => i.When).Take(7).ToList();
 
         if (latest.Count == 0)
         {
@@ -560,7 +701,7 @@ public partial class DashboardPage : Page
         text.Children.Add(new TextBlock
         {
             Text = item.Title,
-            FontSize = 11.5,
+            FontSize = 12,
             FontWeight = FontWeights.SemiBold,
             Foreground = Res(item.Tone + "Brush")
         });
@@ -572,9 +713,11 @@ public partial class DashboardPage : Page
         });
         text.Children.Add(new TextBlock
         {
-            Text = Fmt.Date(item.Date),
+            Text = item.HasTime
+                ? $"{AuditWording.DayLabel(item.When, Clock.Now)}, {AuditWording.TimeText(item.When)}"
+                : Fmt.Date(DateOnly.FromDateTime(item.When)),
             Style = (Style)FindResource("MutedText"),
-            FontSize = 11
+            FontSize = 12
         });
         Grid.SetColumn(text, 1);
 

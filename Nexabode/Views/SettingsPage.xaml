@@ -7,121 +7,225 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Background="Transparent">
         <StackPanel Margin="32,24,32,24" MaxWidth="760" HorizontalAlignment="Left">
             <controls:PageHeader Title="Settings"
-                                 Subtitle="Security, backups, and app information." />
+                                 Subtitle="Appearance, billing, accounts and backups." />
 
-            <ui:Card Margin="0,0,0,16">
-                <StackPanel>
-                    <TextBlock Text="Security" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
-                    <TextBlock x:Name="AccountText" Style="{StaticResource MutedText}" Margin="0,0,0,12" />
-                    <WrapPanel>
-                        <WrapPanel.Resources>
-                            <Style TargetType="ui:Button" BasedOn="{StaticResource ToolbarButton}" />
-                        </WrapPanel.Resources>
-                        <ui:Button Content="Change password" Click="ChangePassword_Click" />
-                        <ui:Button Content="Change username" Click="ChangeUsername_Click" />
-                        <Border Style="{StaticResource ToolbarDivider}" />
-                        <ui:Button Content="New recovery code" Click="RecoveryCode_Click"
-                                   ToolTip="Create a new code for resetting a forgotten password" />
-                    </WrapPanel>
-                    <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,10,0,0"
-                               Text="Your recovery code lets you reset a forgotten password from the sign-in screen. A new code replaces the old one. A code is shown only once, so you can print it on a recovery sheet as soon as it is created." />
-                </StackPanel>
-            </ui:Card>
+            <!-- Four tabs instead of one long page. Longer explanations are tooltips, so the page itself stays short. -->
+            <TabControl x:Name="SettingsTabs">
 
-            <ui:Card x:Name="AccountsCard" Margin="0,0,0,16" Visibility="Collapsed">
-                <StackPanel>
-                    <TextBlock Text="Accounts" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
-                    <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,12"
-                               Text="Give each person their own account so that the change history shows who made each change. An Owner can do everything. Staff can work with tenants, rooms, billing, payments and reports, but cannot manage accounts or restore a backup." />
+                <!-- ============ General ============ -->
+                <TabItem Header="General">
+                    <StackPanel Margin="0,16,0,0">
+                        <ui:Card Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Appearance" Style="{StaticResource SectionTitle}" Margin="0,0,0,10" />
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Colors" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <ComboBox x:Name="AppearanceCombo" Width="190" SelectionChanged="Appearance_Changed"
+                                              AutomationProperties.Name="Light or dark colors"
+                                              ToolTip="Follow Windows uses your Windows light or dark setting each time Nexabode starts. The moon button at the top switches too.">
+                                        <ComboBoxItem Content="Follow Windows" Tag="System" />
+                                        <ComboBoxItem Content="Light" Tag="Light" />
+                                        <ComboBoxItem Content="Dark" Tag="Dark" />
+                                    </ComboBox>
+                                </StackPanel>
+                            </StackPanel>
+                        </ui:Card>
 
-                    <!-- With only one Owner, losing that person's password and codes locks everyone out -->
-                    <Border x:Name="OwnerWarning" Style="{StaticResource BannerWarning}" Margin="0,0,0,12"
-                            Visibility="Collapsed">
-                        <StackPanel>
-                            <TextBlock Text="There is only one Owner account" FontWeight="SemiBold" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource AppTextBrush}" />
-                            <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,2,0,0"
-                                       Text="If that person forgets their password and loses their recovery code, nobody can reset it. Add a second Owner account (for a trusted person, or a second account for yourself) so that either Owner can reset the other's password." />
-                        </StackPanel>
-                    </Border>
-                    <DataGrid x:Name="AccountGrid" AutoGenerateColumns="False" IsReadOnly="True"
-                              CanUserAddRows="False" SelectionMode="Single" Height="160" Margin="0,0,0,12"
-                              SelectionChanged="AccountGrid_SelectionChanged">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Username" Binding="{Binding Username}" Width="*" />
-                            <DataGridTextColumn Header="Role" Binding="{Binding Role}" Width="90" />
-                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="240" />
-                        </DataGrid.Columns>
-                    </DataGrid>
-                    <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,10"
-                               Text="Ways back in if nobody can sign in: the emergency key is a code to write down and keep somewhere safe. The reset phrase is a sentence you choose and remember instead. Either one, entered under &quot;Locked out of every account?&quot; on the sign-in screen, creates a new Owner account." />
-                    <WrapPanel>
-                        <WrapPanel.Resources>
-                            <Style TargetType="ui:Button" BasedOn="{StaticResource ToolbarButton}" />
-                        </WrapPanel.Resources>
-                        <ui:Button Content="Add account" Appearance="Primary" Click="AddAccount_Click" />
-                        <Border Style="{StaticResource ToolbarDivider}" />
-                        <ui:Button x:Name="ResetPasswordButton" Content="Reset password" Click="ResetPassword_Click" IsEnabled="False" />
-                        <ui:Button x:Name="ChangeRoleButton" Content="Change role" Click="ChangeRole_Click" IsEnabled="False" />
-                        <Border Style="{StaticResource ToolbarDivider}" />
-                        <ui:Button x:Name="RemoveAccountButton" Content="Remove account" Click="RemoveAccount_Click" IsEnabled="False"
-                                   Style="{StaticResource DangerToolbarButton}" />
-                        <Border Style="{StaticResource ToolbarDivider}" />
-                        <ui:Button Content="New emergency key" Click="EmergencyKey_Click"
-                                   ToolTip="Create a new emergency access key, for use when nobody can sign in" />
-                        <ui:Button Content="Reset phrase" Click="ResetPhrase_Click"
-                                   ToolTip="Set a phrase that can also be used to regain access when nobody can sign in" />
-                    </WrapPanel>
-                    <TextBlock x:Name="RecoveryStatusText" Style="{StaticResource MutedText}" TextWrapping="Wrap"
-                               Margin="0,10,0,0" />
-                </StackPanel>
-            </ui:Card>
+                        <ui:Card Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Billing" Style="{StaticResource SectionTitle}" Margin="0,0,0,10" />
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Rent is due on day" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <ComboBox x:Name="RentDueDayCombo" Width="80" SelectionChanged="RentDueDay_Changed"
+                                              AutomationProperties.Name="Day of the month rent is due" />
+                                    <TextBlock Text="of each month" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                           Text="A tenant who moves in later is due on their move-in day." />
+                            </StackPanel>
+                        </ui:Card>
 
-            <ui:Card Margin="0,0,0,16">
-                <StackPanel>
-                    <TextBlock Text="Backup and restore" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
-                    <TextBlock x:Name="LastBackupText" Margin="0,0,0,6" TextWrapping="Wrap" />
-                    <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,12"
-                               Text="A backup contains all your rooms, tenants, billing and payments in one file protected by a backup password. Keep a copy on a USB drive or cloud storage, not only on this computer. A backup is also how you move Nexabode to another computer." />
-                    <WrapPanel>
-                        <WrapPanel.Resources>
-                            <Style TargetType="ui:Button" BasedOn="{StaticResource ToolbarButton}" />
-                        </WrapPanel.Resources>
-                        <ui:Button Content="Create backup" Appearance="Primary" Click="CreateBackup_Click" />
-                        <ui:Button x:Name="RestoreButton" Content="Restore from backup" Click="Restore_Click" />
-                    </WrapPanel>
-                </StackPanel>
-            </ui:Card>
+                        <ui:Card Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Security" Style="{StaticResource SectionTitle}" Margin="0,0,0,10" />
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Sign out automatically" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <ComboBox x:Name="IdleCombo" Width="260" DisplayMemberPath="Label" SelectionChanged="Idle_Changed"
+                                              AutomationProperties.Name="Sign out automatically when Nexabode is not used" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                           Text="If nobody clicks or types in Nexabode for this long, it signs out and returns to the sign-in screen, so records are not left open on an unattended computer. A warning shows for the last 30 seconds. Anything half-entered in an open window is lost." />
+                            </StackPanel>
+                        </ui:Card>
+                    </StackPanel>
+                </TabItem>
 
-            <ui:Card Margin="0,0,0,16">
-                <StackPanel>
-                    <TextBlock Text="Stay records check" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
-                    <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,12"
-                   Text="Checks for stays that overlap on the same bed or for the same tenant, counting the move-out date as the last day. This check only reads your data and does not change anything." />
-                    <WrapPanel>
-                        <WrapPanel.Resources>
-                            <Style TargetType="ui:Button" BasedOn="{StaticResource ToolbarButton}" />
-                        </WrapPanel.Resources>
-                        <ui:Button Content="Check stay records" Click="CheckStays_Click" />
-                        <ui:Button Content="View change history" Click="ViewHistory_Click" />
-                    </WrapPanel>
-                </StackPanel>
-            </ui:Card>
+                <!-- ============ Account ============ -->
+                <TabItem Header="Account">
+                    <StackPanel Margin="0,16,0,0">
+                        <ui:Card Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Your account" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                                <TextBlock x:Name="AccountText" Style="{StaticResource MutedText}" Margin="0,0,0,12" />
+                                <WrapPanel>
+                                    <WrapPanel.Resources>
+                                        <Style TargetType="ui:Button" BasedOn="{StaticResource ToolbarButton}" />
+                                    </WrapPanel.Resources>
+                                    <ui:Button Content="Change password" Click="ChangePassword_Click" />
+                                    <ui:Button Content="Change username" Click="ChangeUsername_Click" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </ui:Card>
 
-            <ui:Card>
-                <StackPanel>
-                    <TextBlock Text="About" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
-                    <TextBlock Text="Nexabode - Boarding House Bed Occupancy &amp; Payment Monitoring System"
-                               Foreground="{DynamicResource AppTextBrush}" TextWrapping="Wrap" Margin="0,0,0,4" />
-                    <TextBlock x:Name="VersionText" Text="Version" Style="{StaticResource MutedText}" Margin="0,0,0,10" />
-                    <TextBlock Text="Where your data is stored" FontWeight="SemiBold"
-                               Foreground="{DynamicResource AppTextBrush}" Margin="0,0,0,2" />
-                    <TextBlock x:Name="DataPathText" Style="{StaticResource MutedText}" TextWrapping="Wrap" />
-                    <TextBlock x:Name="RulesText" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,6,0,0" />
-                    <TextBlock Text="All data stays on this computer, and the database is encrypted."
-                               Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,6,0,0" />
-                </StackPanel>
-            </ui:Card>
+                        <ui:Card x:Name="AccountsCard" Margin="0,0,0,16" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="All accounts" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                                <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,12"
+                                           Text="One account per person, so the change history shows who did what. Staff cannot manage accounts or restore a backup." />
+
+                                <!-- With only one Owner, losing that person's password and codes locks everyone out -->
+                                <Border x:Name="OwnerWarning" Style="{StaticResource BannerWarning}" Margin="0,0,0,12"
+                                        Visibility="Collapsed">
+                                    <StackPanel>
+                                        <TextBlock Text="There is only one Owner account" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource AppTextBrush}" />
+                                        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                   Text="If this Owner forgets their password, only the recovery key gets them back in. Add a second Owner account." />
+                                    </StackPanel>
+                                </Border>
+                                <DataGrid x:Name="AccountGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                                          CanUserAddRows="False" SelectionMode="Single" MinHeight="90" MaxHeight="220" Margin="0,0,0,12"
+                                          SelectionChanged="AccountGrid_SelectionChanged">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Username" Binding="{Binding Username}" Width="*" />
+                                        <DataGridTextColumn Header="Role" Binding="{Binding Role}" Width="90" />
+                                        <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="240" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <WrapPanel>
+                                    <WrapPanel.Resources>
+                                        <Style TargetType="ui:Button" BasedOn="{StaticResource ToolbarButton}" />
+                                    </WrapPanel.Resources>
+                                    <ui:Button Content="Add account" Appearance="Primary" Click="AddAccount_Click" />
+                                    <Border Style="{StaticResource ToolbarDivider}" />
+                                    <ui:Button x:Name="ResetPasswordButton" Content="Reset password" Click="ResetPassword_Click" IsEnabled="False"
+                                               ToolTip="For another person's account. Staff who forget their password ask an Owner to do this." />
+                                    <ui:Button x:Name="ChangeRoleButton" Content="Change role" Click="ChangeRole_Click" IsEnabled="False"
+                                               ToolTip="An Owner can do everything. Staff can work with tenants, rooms, billing, payments and reports." />
+                                    <Border Style="{StaticResource ToolbarDivider}" />
+                                    <ui:Button x:Name="RemoveAccountButton" Content="Remove account" Click="RemoveAccount_Click" IsEnabled="False"
+                                               Style="{StaticResource DangerToolbarButton}" />
+                                    <Border Style="{StaticResource ToolbarDivider}" />
+                                    <ui:Button Content="New recovery key" Click="EmergencyKey_Click"
+                                               ToolTip="Creates a new Owner recovery key, and the current one stops working. Write it down and keep it somewhere safe. If an Owner forgets their password, Forgot password? on the sign-in screen accepts it." />
+                                </WrapPanel>
+                                <TextBlock x:Name="RecoveryStatusText" Style="{StaticResource MutedText}" TextWrapping="Wrap"
+                                           Margin="0,10,0,0" />
+                            </StackPanel>
+                        </ui:Card>
+                    </StackPanel>
+                </TabItem>
+
+                <!-- ============ Data ============ -->
+                <TabItem Header="Data">
+                    <StackPanel Margin="0,16,0,0">
+                        <ui:Card Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Backup and restore" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                                <TextBlock x:Name="LastBackupText" Margin="0,0,0,6" TextWrapping="Wrap" />
+                                <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,12"
+                                           Text="One password-protected file with all your data. Keep a copy off this computer." />
+                                <WrapPanel>
+                                    <WrapPanel.Resources>
+                                        <Style TargetType="ui:Button" BasedOn="{StaticResource ToolbarButton}" />
+                                    </WrapPanel.Resources>
+                                    <ui:Button Content="Create backup" Appearance="Primary" Click="CreateBackup_Click"
+                                               ToolTip="Save the backup on a USB drive or in cloud storage. It is also how you move Nexabode to another computer." />
+                                    <ui:Button x:Name="RestoreButton" Content="Restore from backup" Click="Restore_Click" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </ui:Card>
+
+                        <ui:Card Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Checks and history" Style="{StaticResource SectionTitle}" Margin="0,0,0,10" />
+
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                        <TextBlock Text="Stay records" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}" />
+                                        <TextBlock Text="Looks for stays that overlap. It only reads your data." Style="{StaticResource MutedText}"
+                                                   TextWrapping="Wrap" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <ui:Button Grid.Column="1" Content="Check stay records" Click="CheckStays_Click" Style="{StaticResource ToolbarButton}" />
+                                </Grid>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                        <TextBlock Text="Change history" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}" />
+                                        <TextBlock Text="Who changed what, and when." Style="{StaticResource MutedText}"
+                                                   TextWrapping="Wrap" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <ui:Button Grid.Column="1" Content="View change history" Click="ViewHistory_Click" Style="{StaticResource ToolbarButton}" />
+                                </Grid>
+
+                                <TextBlock x:Name="RulesText" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,14,0,0" />
+                            </StackPanel>
+                        </ui:Card>
+                    </StackPanel>
+                </TabItem>
+
+                <!-- ============ About ============ -->
+                <TabItem Header="About">
+                    <StackPanel Margin="0,16,0,0">
+                        <ui:Card Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Nexabode" Style="{StaticResource SectionTitle}" Margin="0,0,0,2" />
+                                <TextBlock Text="Boarding House Bed Occupancy &amp; Payment Monitoring System"
+                                           Foreground="{DynamicResource AppTextBrush}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="VersionText" Text="Version" Style="{StaticResource MutedText}" Margin="0,2,0,14" />
+
+                                <TextBlock Text="Your data" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}" Margin="0,0,0,2" />
+                                <TextBlock Text="Stays on this computer and is encrypted. Stored in:" Style="{StaticResource MutedText}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="DataPathText" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </ui:Card>
+
+                        <ui:Card Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Keyboard shortcuts" Style="{StaticResource SectionTitle}" Margin="0,0,0,10" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="170" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Text="Ctrl+1 to Ctrl+9, Ctrl+0" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}" Margin="0,0,0,6" />
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Open the pages, in the order of the side bar" Style="{StaticResource MutedText}" Margin="0,0,0,6" />
+                                    <TextBlock Grid.Row="1" Text="Ctrl+F" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}" Margin="0,0,0,6" />
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="Go to the search box" Style="{StaticResource MutedText}" Margin="0,0,0,6" />
+                                    <TextBlock Grid.Row="2" Text="Ctrl+N" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}" Margin="0,0,0,6" />
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="Do what the page's main button does" Style="{StaticResource MutedText}" Margin="0,0,0,6" />
+                                    <TextBlock Grid.Row="3" Text="Right-click a row" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}" />
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="Its actions" Style="{StaticResource MutedText}" />
+                                </Grid>
+                            </StackPanel>
+                        </ui:Card>
+                    </StackPanel>
+                </TabItem>
+            </TabControl>
         </StackPanel>
     </ScrollViewer>
 </Page>

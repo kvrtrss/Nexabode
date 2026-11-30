@@ -383,3 +383,56 @@ All notable changes to this project are listed here.
 - The sign-in window fits small screens, and scrolls if it must
 - Dialogs can no longer run off the bottom or side of a small screen, and a tall dialog scrolls
 
+## [1.5.0] - Safer data, simpler sign-in, and a tidier app
+
+### Added
+- A first-run screen where you create your own Owner account. There is no default `admin` / `admin123` account any more
+- One Owner recovery key (shown once, printable) replaces the per-account recovery codes, the emergency access key and the reset phrase. "Forgot password?" accepts it to set a new password for an Owner or to create a new Owner account
+- Very weak passwords are refused wherever a new password is chosen, including for backups
+- Generate rent is one window that works like Record a payment: choose who (one tenant, or everyone not yet generated), then Whole month or Partial month, and the due date. With a Not generated row selected, it opens with that tenant chosen. The usual due day is a setting (Settings, Billing). Rent is never due before a tenant's move-in day
+- One print window for everything that prints (receipts, recovery sheets and reports): the page on the left, and the printer, copies and orientation on the right
+- A Dashboard banner that leads with the first thing to do (such as the first backup) and explains why
+- Follow the Windows light or dark setting (Settings, Appearance)
+- Keyboard shortcuts (Ctrl+1 to Ctrl+9, Ctrl+0, Ctrl+F, Ctrl+N), right-click menus on tables, and screen-reader names on icon-only buttons
+- The Nexabode logo and application icon
+- Edit stay shows each bed's price, and choosing another bed fills in its price as the rent (it can still be changed), as the move-in window does
+- Required fields are marked with a red asterisk (and a "* Required" note) in the add and edit forms; the "e.g." examples are gone
+- Move in asks for the deposit (type 0 for none) and warns when it is more than 2 months' rent, the limit of the Rent Control Act (RA 9653, Section 7) for covered units
+- The print preview has its own zoom bar (25% to 300%, fit page, fit width, Ctrl + mouse wheel) and starts fitted to the window
+- Rooms & Beds has a permanent status legend: every bed status (and Active / Maintenance / Inactive for rooms) is always shown with its count, in pills of equal size, each with its own icon so status never depends on color alone. Click one to filter; it works together with the search
+- **Void and Restore under More** on Rent Billing, Utility Bills, Billing Charges and Payments. Utility bills can be voided (the shares charged from them are voided too) and restored, with a new **Show voided** tick box. A voided payment can be restored: it is applied to the tenant's oldest unpaid charges again (a payment made from a deposit takes the money from the deposit again). Each asks for a reason and is written to the change history
+- **Nothing is ever deleted**: charges, utility bills and payments are voided and can be restored, rooms and beds are deactivated or hidden, and there is no Delete for rooms, beds or tenants, so the records are always kept
+- **Hide room / Hide bed** to tidy the Rooms & Beds list without losing any record (needs no current or upcoming tenant; the item is deactivated too). A **Show hidden** tick box brings hidden rooms and beds back, and **Show room again / Show bed again** restores them (inactive). Hidden beds are left out of the Reports bed list
+- **Room maintenance**: rooms now have Active, Maintenance and Inactive statuses. While a room is under maintenance, all its beds show Maintenance and are not offered for move-in
+- **Cancel this stay** (Owners only; reason and password) replaces Remove this stay: a stay entered by mistake is no longer deleted but kept in Stay history marked as Cancelled. It stops holding the bed and is not billed. It needs every charge voided and no deposit recorded on it. Cancel reservation works the same way
+- Automatic sign-out after a period without activity (5 minutes by default; 2 to 30 minutes or never, in Settings > General > Security), with a 30-second warning
+
+### Changed
+- "Credit" is now "Deposit" everywhere. Payments made from a deposit are converted once, on first start
+- Rent Billing shows Paid, Partial, Unpaid or Overdue with a balance, instead of "Generated"
+- The Payments form keeps the Record payment button in view, asks what is being paid first, and offers a one-click "Use the full amount" link
+- The Utility Bills form has labelled fields and a clear "whole month or custom period" choice
+- Messages use one Nexabode window instead of the grey Windows box. "Are you sure?" is asked only for money and irreversible actions, and its heading names the action
+- Plural wording ("1 bed", "2 beds"), sentence-case labels, shorter text, and fewer font sizes
+- Room cards in Rooms & Beds no longer repeat the status in a bar and a summary line; the bed chips carry the status, and the card says how many beds are occupied
+- Status colours were adjusted so every one can be read as text in both themes. The side bar folds to icons on narrow windows
+- Optional tips are kept apart from real alerts and never counted on the bell
+- The Room details window is tidier: maintenance is a button on the front row, and Deactivate / Activate and Hide are under a **More** menu (for the room and for a bed)
+- On the Tenants page, the buttons for the selected tenant (View details, Tenant account, Edit tenant, Move in, Move out) are on their own row under the filters, together
+- The change history and the Dashboard activity list word the new entries properly (voided, restored, hidden, deleted, maintenance)
+- The data version is now 4. The first start makes one safety copy, then upgrades. An older Nexabode cannot open data made by this version
+
+### Fixed
+- Tenants who moved in mid-month no longer show as overdue before they arrive
+- The tick box in the Generate rent list was cut off
+- The database key is written safely with a spare copy, and Nexabode no longer silently makes a new key if the file is missing
+- The database layout has a version number. The automatic safety copy is made once per upgrade, not on every start, and only the newest five are kept
+- An account, a move-in or emergency access is saved together with its history entry, or not at all
+- A restore checks the backup's integrity and refuses a backup from a newer version
+
+### Removed
+- The default `admin` account, per-account recovery codes, the reset phrase, and the separate "Locked out of every account?" link
+
+### For developers
+- The test project uses the real app (no list of copied source files) and includes database-backed tests for deposits, receipt numbers, sign-in, recovery and accounts. The app gets its database and clock through small seams (`AppDb`, `Clock`)
+- New tests for the void, restore, hide, maintenance and stay cancellation rules (`RecordActionRulesTests`, `RecordActionsTests`, `RoomStatusRulesTests`, `RoomBedActionsTests`, `StayCancelRulesTests`, `StayOverlapRulesTests`)

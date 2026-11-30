@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="288" height="150" viewBox="0 0 288 150" role="img" aria-label="Billing + Payments: Monthly and prorated rent; Split utilities among tenants; Allocate, edit, void payments">
-<title>Billing + Payments: Monthly and prorated rent; Split utilities among tenants; Allocate, edit, void payments</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="150" viewBox="0 0 288 150" role="img" aria-label="Billing + Payments: Monthly and prorated rent; Split utilities among tenants; Allocate, void, restore payments">
+<title>Billing + Payments: Monthly and prorated rent; Split utilities among tenants; Allocate, void, restore payments</title>
 <style>
   .m { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; }
   .n { font-family: Impact, 'Arial Black', 'Helvetica Neue', Arial, sans-serif; }
@@ -13,5 +13,5 @@
 <line x1="20" y1="70" x2="260" y2="70" stroke="#000000" stroke-width="1.5"/>
 <text class="m" x="20" y="92" fill="#5c5c5c" font-size="10.5">Monthly and prorated rent</text>
 <text class="m" x="20" y="109" fill="#5c5c5c" font-size="10.5">Split utilities among tenants</text>
-<text class="m" x="20" y="126" fill="#5c5c5c" font-size="10.5">Allocate, edit, void payments</text>
+<text class="m" x="20" y="126" fill="#5c5c5c" font-size="10.5">Allocate, void, restore payments</text>
 </svg>

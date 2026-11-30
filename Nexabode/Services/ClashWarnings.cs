@@ -14,8 +14,8 @@ public static class ClashWarnings
 
     private static string WhatToDo(bool isOwner, string whereToEdit) =>
         isOwner
-            ? $"{whereToEdit} to correct the dates or the bed, or Remove this stay if one was entered by mistake."
-            : $"{whereToEdit} to correct the dates or the bed, or ask an Owner to remove one that was entered by mistake.";
+            ? $"{whereToEdit} to correct the dates or the bed, or Cancel this stay if one was entered by mistake."
+            : $"{whereToEdit} to correct the dates or the bed, or ask an Owner to cancel one that was entered by mistake.";
 
     // The red "Check" line on the Tenants page, for a tenant whose bed is also booked by someone else.
     public static string TenantBedWarning(string bed, IReadOnlyList<string> otherTenants, bool isOwner) =>

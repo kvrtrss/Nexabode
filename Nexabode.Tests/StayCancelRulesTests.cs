@@ -14,6 +14,7 @@ public class StayCancelRulesTests
         Assert.NotNull(reason);
         Assert.Contains("Billing Charges", reason);
         Assert.Contains("voided", reason);
+        Assert.Contains("Cancel this stay", reason);
     }
 
     [Fact]
@@ -33,12 +34,12 @@ public class StayCancelRulesTests
         Assert.NotNull(StayCancelRules.ReasonError(reason));
 
     [Fact]
-    public void TheWarning_ExplainsWhyItIsCancelledAndNotDeleted()
+    public void TheWarning_SaysTheStayIsKeptAsCancelledAndNotDeleted()
     {
         var text = StayCancelRules.FormNote("Joseph", "Room 101 / Bed 2, Nov 9, 2026 to Nov 9, 2026");
         Assert.Contains("Joseph", text);
-        Assert.Contains("cannot be deleted", text);
-        Assert.Contains("cancelled instead", text);
+        Assert.Contains("not deleted", text);
+        Assert.Contains("marked as Cancelled", text);
         Assert.Contains("cannot be undone", text);
     }
 

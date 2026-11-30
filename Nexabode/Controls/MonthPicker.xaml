@@ -1,0 +1,18 @@
+﻿<UserControl x:Class="Nexabode.Controls.MonthPicker"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <!-- Previous month, the month, the year, next month. The arrows walk month by month and carry on across years;
+         the year list is for jumping years at once. Used on Billing Charges, Rent Billing and Utility Bills. -->
+    <StackPanel Orientation="Horizontal">
+        <TextBlock Text="Month" VerticalAlignment="Center" Margin="0,0,8,0" Style="{StaticResource MutedText}" />
+        <ui:Button x:Name="PrevButton" Content="‹" Width="34" Padding="0,5" Margin="0,0,4,0"
+                   ToolTip="Previous month" AutomationProperties.Name="Previous month" Click="Prev_Click" />
+        <ComboBox x:Name="MonthBox" Width="130" Margin="0,0,4,0" AutomationProperties.Name="Month"
+                  SelectionChanged="Box_SelectionChanged" />
+        <ComboBox x:Name="YearBox" Width="88" Margin="0,0,4,0" AutomationProperties.Name="Year"
+                  ToolTip="Choose another year" SelectionChanged="Box_SelectionChanged" />
+        <ui:Button x:Name="NextButton" Content="›" Width="34" Padding="0,5"
+                   ToolTip="Next month" AutomationProperties.Name="Next month" Click="Next_Click" />
+    </StackPanel>
+</UserControl>
