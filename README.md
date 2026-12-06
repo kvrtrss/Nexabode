@@ -45,7 +45,7 @@ It is designed for local use. Data is stored on your computer in an encrypted da
 
 ## Screenshots
 
-<sub>All screenshots use made-up data. Names, passwords and the recovery key are blurred.</sub>
+<sub>All screenshots use made-up data. Names, phone numbers, passwords, the recovery key and the Windows user folder in file paths are blurred.</sub>
 
 <table>
   <tr>
@@ -66,6 +66,14 @@ It is designed for local use. Data is stored on your computer in an encrypted da
   </tr>
   <tr>
     <td colspan="2" align="center"><sub><b>09 / REPORTS</b></sub><br><img src="docs/screenshots/reports.png" width="50%" alt="Reports: a printable billing statement"></td>
+  </tr>
+  <tr>
+    <td width="50%"><sub><b>10 / SETTINGS: GENERAL</b></sub><br><img src="docs/screenshots/settings-general.png" alt="Settings, General tab: appearance, rent due day, Windows reminders and automatic sign-out"></td>
+    <td width="50%"><sub><b>11 / SETTINGS: ACCOUNT</b></sub><br><img src="docs/screenshots/settings-account.png" alt="Settings, Account tab: your account, all accounts and the Owner recovery key"></td>
+  </tr>
+  <tr>
+    <td width="50%"><sub><b>12 / SETTINGS: DATA</b></sub><br><img src="docs/screenshots/settings-data.png" alt="Settings, Data tab: backup and restore, stay record check and change history"></td>
+    <td width="50%"><sub><b>13 / SETTINGS: ABOUT</b></sub><br><img src="docs/screenshots/settings-about.png" alt="Settings, About tab: version, where your data is stored and keyboard shortcuts"></td>
   </tr>
 </table>
 
