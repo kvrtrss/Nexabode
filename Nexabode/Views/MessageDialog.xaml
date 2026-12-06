@@ -5,6 +5,7 @@
         Title="Nexabode" Width="460" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{DynamicResource AppSurfaceBrush}"
+        Foreground="{DynamicResource AppTextBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI"
         KeyDown="Window_KeyDown">
     <Grid>

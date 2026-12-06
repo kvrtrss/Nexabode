@@ -11,6 +11,7 @@ public partial class FirstRunSetupWindow : FluentWindow
     public FirstRunSetupWindow()
     {
         InitializeComponent();
+        LogoImage.Source = BrandAssets.Logo();   // the light version of the logo on a dark window
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);   // fits small screens; the card scrolls if needed
         StrengthMeter.Attach(NewBox, () => UsernameBox.Text);
         Loaded += (_, _) => UsernameBox.Focus();

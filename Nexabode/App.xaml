@@ -341,6 +341,7 @@
 
             <!-- Right-aligned cells for money columns -->
             <Style x:Key="RightCell" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource AppTextBrush}" />
                 <Setter Property="HorizontalAlignment" Value="Right" />
                 <Setter Property="VerticalAlignment" Value="Center" />
             </Style>

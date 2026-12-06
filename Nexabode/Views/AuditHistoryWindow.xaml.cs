@@ -1,15 +1,23 @@
-﻿using System.Windows;
+﻿using System.IO;
+using System.Text;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Microsoft.Win32;
 using Nexabode.Data;
+using Nexabode.Models;
 using Nexabode.Services;
 
 namespace Nexabode.Views;
 
 // The change history. By default it reads like a timeline: one card for each action, in plain words, grouped
 // by day. "Technical view" shows every stored record in a table instead, exactly as it was saved.
+// Person and dates narrow what is loaded from the database; the kind of change and the search words narrow what is
+// already loaded. Export saves what is listed, with all the filters applied.
 public partial class AuditHistoryWindow : Window
 {
+    private const string EveryoneText = "Everyone";
+
     // One stored record, for the technical table.
     public class Row
     {
@@ -23,54 +31,39 @@ public partial class AuditHistoryWindow : Window
         public string NewValue { get; set; } = "";
         public string Reason { get; set; } = "";
         public string Exception { get; set; } = "";
+        public AuditItem Item { get; set; } = null!;   // the stored record itself, for the export
     }
 
     private readonly List<Row> _rows = new();
     private readonly List<HistoryEvent> _events = new();
-    private readonly Dictionary<int, string> _tenantNames;
+    private Dictionary<int, string> _tenantNames = new();
+    private readonly int? _tenantId;
     private readonly bool _forOneTenant;
-    private readonly bool _ready;
+    private bool _ready;
+    private bool _hasMore;
+    private List<Row> _shownRows = new();           // what the technical table lists now
+    private List<HistoryEvent> _shownEvents = new(); // what the timeline lists now
 
     private AuditHistoryWindow(int? tenantId, string? tenantName)
     {
         InitializeComponent();
         Title = tenantName == null ? "Change history" : $"Change history: {tenantName}";
         TitleText.Text = Title;
+        _tenantId = tenantId;
         _forOneTenant = tenantId != null;
 
         CategoryBox.ItemsSource = AuditWording.Categories;
         CategoryBox.SelectedIndex = 0;
 
-        using var db = AppDb.Create();
-        var query = db.AuditLog.AsQueryable();
-        if (tenantId != null) query = query.Where(a => a.TenantId == tenantId);
-
-        var entries = query.OrderByDescending(a => a.Id).Take(1000).ToList();
-        _tenantNames = db.Tenants.ToDictionary(t => t.Id, t => t.FullName);
-
-        foreach (var a in entries)
+        using (var db = AppDb.Create())
         {
-            _rows.Add(new Row
-            {
-                When = a.ChangedAt.ToString("yyyy-MM-dd HH:mm"),
-                Administrator = a.Administrator,
-                Tenant = TenantName(a.TenantId),
-                Record = a.EntityType,
-                Category = AuditWording.CategoryOf(a.EntityType),
-                Field = a.Field,
-                OldValue = a.OldValue ?? "-",
-                NewValue = a.NewValue ?? "-",
-                Reason = a.Reason,
-                Exception = a.IsConflictException ? "Yes" : ""
-            });
+            var people = new List<string> { EveryoneText };
+            people.AddRange(AuditLogQuery.People(db, tenantId));
+            PersonBox.ItemsSource = people;
+            PersonBox.SelectedIndex = 0;
         }
 
-        _events.AddRange(AuditWording.Group(entries.Select(a => new AuditItem(
-            a.Id, a.ChangedAt, a.Administrator, a.EntityType, a.Field, a.OldValue, a.NewValue,
-            a.Reason, a.IsConflictException, a.TenantId))));
-
-        _ready = true;
-        ApplyFilter();
+        Reload();
     }
 
     // Shows the history of one tenant, or of everyone when no tenant is given.
@@ -80,6 +73,60 @@ public partial class AuditHistoryWindow : Window
         if (owner != null) window.Owner = owner;
         window.ShowDialog();
     }
+
+    // ---------- Loading: person and dates are asked of the database ----------
+
+    private string? SelectedPerson =>
+        PersonBox.SelectedItem is string p && p != EveryoneText ? p : null;
+
+    private DateOnly? FromDay => FromPicker.SelectedDate is DateTime d ? DateOnly.FromDateTime(d) : null;
+    private DateOnly? ToDay => ToPicker.SelectedDate is DateTime d ? DateOnly.FromDateTime(d) : null;
+
+    // The From day is after the To day: nothing can match, so nothing is loaded and the person is told why.
+    private bool DatesBackwards => FromDay != null && ToDay != null && FromDay > ToDay;
+
+    private void Reload()
+    {
+        _ready = false;
+        _rows.Clear();
+        _events.Clear();
+        _hasMore = false;
+
+        if (!DatesBackwards)
+        {
+            using var db = AppDb.Create();
+            var page = AuditLogQuery.Load(db, _tenantId, SelectedPerson, FromDay, ToDay);
+            _tenantNames = db.Tenants.ToDictionary(t => t.Id, t => t.FullName);
+            _hasMore = page.HasMore;
+
+            foreach (var a in page.Entries)
+            {
+                _rows.Add(new Row
+                {
+                    When = AuditExport.When(a.ChangedAt),
+                    Administrator = a.Administrator,
+                    Tenant = TenantName(a.TenantId),
+                    Record = a.EntityType,
+                    Category = AuditWording.CategoryOf(a.EntityType),
+                    Field = a.Field,
+                    OldValue = a.OldValue ?? "-",
+                    NewValue = a.NewValue ?? "-",
+                    Reason = a.Reason,
+                    Exception = a.IsConflictException ? "Yes" : "",
+                    Item = ToItem(a)
+                });
+            }
+
+            _events.AddRange(AuditWording.Group(page.Entries.Select(ToItem)));
+        }
+
+        _ready = true;
+        ApplyFilter();
+    }
+
+    private static AuditItem ToItem(AuditLogEntry a) =>
+        new(a.Id, a.ChangedAt, a.Administrator, a.EntityType, a.Field, a.OldValue, a.NewValue,
+            a.Reason, a.IsConflictException, a.TenantId, a.EntityId);
 
     private string TenantName(int? id) => id is int i && _tenantNames.TryGetValue(i, out var n) ? n : "";
 
@@ -97,42 +144,119 @@ public partial class AuditHistoryWindow : Window
     {
         if (!_ready) return;
 
+        var backwards = DatesBackwards;
+
         var query = SearchBox.Text.Trim();
         var category = SelectedCategory;
         var technical = TechCheck.IsChecked == true;
 
         CardScroll.Visibility = technical ? Visibility.Collapsed : Visibility.Visible;
         HistoryGrid.Visibility = technical ? Visibility.Visible : Visibility.Collapsed;
+        ExportButton.IsEnabled = !backwards;
+
+        var more = _hasMore
+            ? $" Only the newest {AuditLogQuery.Limit:N0} are loaded. Choose a From date to see older ones."
+            : "";
+        var narrowed = SelectedPerson != null || FromDay != null || ToDay != null;
+
+        if (backwards)
+        {
+            _shownRows = new List<Row>();
+            _shownEvents = new List<HistoryEvent>();
+            HistoryGrid.ItemsSource = _shownRows;
+            DrawCards(_shownEvents);
+            CountText.Text = "The From date is after the To date. Change one of them to see changes.";
+            return;
+        }
 
         if (technical)
         {
-            var rows = _rows
+            _shownRows = _rows
                 .Where(r => category == AuditWording.AllCategories || r.Category == category)
                 .Where(r => query == "" || string.Join(" ", r.When, r.Administrator, r.Tenant, r.Record, r.Field,
                                                        r.OldValue, r.NewValue, r.Reason)
                                 .Contains(query, StringComparison.OrdinalIgnoreCase))
                 .ToList();
-            HistoryGrid.ItemsSource = rows;
+            HistoryGrid.ItemsSource = _shownRows;
             CountText.Text = _rows.Count == 0
-                ? "No changes recorded yet."
-                : $"{rows.Count} of {_rows.Count} records (newest first, up to 1,000)";
+                ? (narrowed ? "No records match the person and dates chosen." : "No changes recorded yet.")
+                : $"{_shownRows.Count} of {_rows.Count} records (newest first).{more}";
             return;
         }
 
-        var events = _events
+        _shownEvents = _events
             .Where(e => category == AuditWording.AllCategories || e.Category == category)
             .Where(e => AuditWording.Matches(e, TenantName(e.TenantId), query))
             .ToList();
 
-        DrawCards(events);
+        DrawCards(_shownEvents);
         CountText.Text = _events.Count == 0
-            ? "No changes recorded yet."
-            : $"{events.Count} of {_events.Count} changes (newest first)";
+            ? (narrowed ? "No changes match the person and dates chosen." : "No changes recorded yet.")
+            : $"{_shownEvents.Count} of {_events.Count} changes (newest first).{more}";
     }
 
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => ApplyFilter();
     private void Filter_Changed(object sender, SelectionChangedEventArgs e) => ApplyFilter();
     private void Technical_Changed(object sender, RoutedEventArgs e) => ApplyFilter();
+    private void Person_Changed(object sender, SelectionChangedEventArgs e) { if (_ready) Reload(); }
+    private void Date_Changed(object sender, SelectionChangedEventArgs e) { if (_ready) Reload(); }
+
+    private void Clear_Click(object sender, RoutedEventArgs e)
+    {
+        _ready = false;   // set every filter back first, then load once
+        SearchBox.Text = "";
+        CategoryBox.SelectedIndex = 0;
+        PersonBox.SelectedIndex = 0;
+        FromPicker.SelectedDate = null;
+        ToPicker.SelectedDate = null;
+        Reload();
+    }
+
+    // ---------- Export ----------
+
+    private void Export_Click(object sender, RoutedEventArgs e)
+    {
+        var technical = TechCheck.IsChecked == true;
+        var count = technical ? _shownRows.Count : _shownEvents.Count;
+        if (count == 0)
+        {
+            Say.Info("There is nothing to export. Change the filters so that some changes are listed.", this);
+            return;
+        }
+
+        var kind = SelectedCategory == AuditWording.AllCategories ? null : SelectedCategory;
+        var save = new SaveFileDialog
+        {
+            Title = "Export the change history",
+            Filter = "Excel file (*.csv)|*.csv",
+            DefaultExt = ".csv",
+            AddExtension = true,
+            FileName = AuditExport.FileName(Clock.Today, kind),
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+        };
+        if (save.ShowDialog(this) != true) return;
+
+        var csv = technical
+            ? AuditExport.RecordsCsv(_shownRows.Select(r => r.Item), TenantName)
+            : AuditExport.EventsCsv(_shownEvents, TenantName);
+
+        try
+        {
+            // With the byte order mark, so Excel reads the peso sign and names with accents correctly.
+            File.WriteAllText(save.FileName, csv, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Say.Error("The file could not be saved. If it is open in Excel, close it and try again.\n\nDetails: " + ex.Message, this);
+            return;
+        }
+
+        var name = Path.GetFileName(save.FileName);
+        AuditService.RecordQuietly("Security", "History exported", null, name,
+                                   $"{Fmt.Count(count, technical ? "record" : "change")} saved to {name}");
+
+        Say.Info($"{Fmt.Count(count, technical ? "record" : "change")} saved to:\n{save.FileName}", this);
+    }
 
     // ---------- The timeline ----------
 
@@ -144,7 +268,7 @@ public partial class AuditHistoryWindow : Window
         {
             CardPanel.Children.Add(new TextBlock
             {
-                Text = _events.Count == 0 ? "Nothing has been changed yet." : "No changes match.",
+                Text = _events.Count == 0 ? "Nothing has been recorded yet." : "No changes match.",
                 Style = (Style)FindResource("MutedText"),
                 Margin = new Thickness(0, 12, 0, 0)
             });
@@ -223,7 +347,7 @@ public partial class AuditHistoryWindow : Window
 
         text.Children.Add(new TextBlock
         {
-            Text = "Reason: " + e.Reason,
+            Text = e.ReasonLabel + ": " + e.Reason,
             FontSize = 13,
             TextWrapping = TextWrapping.Wrap,
             Foreground = Res("AppSecondaryBrush"),

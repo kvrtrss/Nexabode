@@ -6,6 +6,7 @@
         Width="480" SizeToContent="Height" MaxHeight="760" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{DynamicResource AppSurfaceBrush}"
+        Foreground="{DynamicResource AppTextBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24">

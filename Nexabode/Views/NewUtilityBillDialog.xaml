@@ -6,6 +6,7 @@
         Title="New utility bill" Width="500" SizeToContent="Height" MaxHeight="760" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{DynamicResource AppSurfaceBrush}"
+        Foreground="{DynamicResource AppTextBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI">
     <!-- Adding a bill has its own window, so the Utility Bills page keeps all its room for the list of bills. -->
     <Grid Margin="24">
@@ -39,24 +40,8 @@
                           AutomationProperties.Name="Applies to" />
 
                 <controls:FieldLabel Label="Each share is due on" Required="True" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-                <DatePicker x:Name="BillDuePicker" AutomationProperties.IsRequiredForForm="True" Margin="0,0,0,12"
+                <DatePicker x:Name="BillDuePicker" AutomationProperties.IsRequiredForForm="True" Margin="0,0,0,6"
                             AutomationProperties.Name="Due date of each tenant's share" />
-
-                <TextBlock Text="Bill covers" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                    <RadioButton x:Name="WholeMonthRadio" GroupName="PeriodMode" Content="The whole month"
-                                 IsChecked="True" Margin="0,0,20,0" />
-                    <RadioButton x:Name="CustomPeriodRadio" GroupName="PeriodMode" Content="A custom period"
-                                 ToolTip="For a bill that does not match the calendar month, for example Sep 15 to Oct 14. It is still listed under the month selected on the page."
-                                 Checked="PeriodMode_Changed" Unchecked="PeriodMode_Changed" />
-                </StackPanel>
-
-                <StackPanel x:Name="PeriodPanel" Visibility="Collapsed">
-                    <controls:FieldLabel Label="First day covered" Required="True" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-                    <DatePicker x:Name="PeriodFromPicker" AutomationProperties.IsRequiredForForm="True" Margin="0,0,0,12" AutomationProperties.Name="First day the bill covers" />
-                    <controls:FieldLabel Label="Last day covered" Required="True" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-                    <DatePicker x:Name="PeriodToPicker" AutomationProperties.IsRequiredForForm="True" Margin="0,0,0,6" AutomationProperties.Name="Last day the bill covers" />
-                </StackPanel>
             </StackPanel>
         </ScrollViewer>
 

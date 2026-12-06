@@ -19,6 +19,7 @@ public sealed class HistoryEvent
     public string Title { get; init; } = "";             // the main sentence
     public List<string> Details { get; init; } = new();  // the other things that changed with it
     public string Reason { get; init; } = "";
+    public string ReasonLabel { get; init; } = "Reason";  // "Details" when nobody typed a reason (a sign-in, an archive, a backup)
     public bool IsException { get; init; }               // saved although it clashed with another stay
     public string EntityType { get; init; } = "";        // what the headline record is about (Stay, Payment, ...)
     public int EntityId { get; init; }
@@ -32,7 +33,11 @@ public sealed class HistoryEvent
 public static class AuditWording
 {
     public const string AllCategories = "Everything";
-    public static readonly string[] Categories = { AllCategories, "Stay", "Billing", "Payment", "Rooms", "Account", "Security" };
+    public static readonly string[] Categories = { AllCategories, "Stay", "Billing", "Payment", "Rooms", "Account", "Security", "Backup", "Reminder" };
+
+    // The history fields written when something is hidden from a list, or shown there again.
+    public const string ArchivedField = "Archived";
+    public const string UnarchivedField = "Unarchived";
 
     // ---------- Small formatting helpers ----------
 
@@ -166,14 +171,45 @@ public static class AuditWording
         "Room" or "Bed" => "Rooms",
         "Account" => "Account",
         "Security" => "Security",
+        "Backup" => "Backup",
+        "Reminder" => "Reminder",
         _ => "Other"
     };
+
+    // Archiving only hides a record from a list, and reminders are the person's own notes. Neither is something
+    // that happened to the house, so the Dashboard's Recent activity leaves them out (the change history keeps them).
+    public static bool IsHousekeeping(string entityType, string field) =>
+        entityType == "Reminder" || field is ArchivedField or UnarchivedField;
+
+    // True when the person typed the reason for the change. Signing in, archiving, a print or a backup has none:
+    // what is saved with it is a plain description, which the cards label "Details" instead of "Reason".
+    public static bool HasTypedReason(string entityType, string field) =>
+        !(entityType is "Security" or "Backup" or "Reminder") &&
+        !(field is ArchivedField or UnarchivedField or "Receipt printed");
+
+    public static string ReasonLabel(string entityType, string field) =>
+        HasTypedReason(entityType, field) ? "Reason" : "Details";
+
+    // "charge", "payment" or "utility bill": what an archive action was about.
+    private static string NounOf(string entityType) => entityType switch
+    {
+        "Payment" => "payment",
+        "UtilityBill" => "utility bill",
+        _ => "charge"
+    };
+
+    // What is saved as the new value of an archive record: the one record's name, or "12 charges" for several.
+    public static string ArchiveSummary(string entityType, IReadOnlyList<string> labels) =>
+        labels.Count == 1 ? labels[0] : Fmt.Count(labels.Count, NounOf(entityType));
 
     private static readonly Regex LabelPattern = new(@"^(?<what>.+?): (?<kind>[^:]+)$", RegexOptions.Compiled);
 
     public static string Describe(AuditItem a)
     {
         var field = a.Field.Trim();
+
+        if (field == ArchivedField) return $"Archived: {Empty(a.NewValue)}";
+        if (field == UnarchivedField) return $"Unarchived: {Empty(a.NewValue)}";
 
         switch (a.EntityType)
         {
@@ -229,7 +265,21 @@ public static class AuditWording
                 };
 
             case "Backup":
-                return field == "Created" ? $"Backup created: {Empty(a.NewValue)}" : field;
+                return field switch
+                {
+                    "Created" => $"Backup created: {Empty(a.NewValue)}",
+                    "Restored" => $"Backup restored: {Empty(a.NewValue)}",
+                    _ => field
+                };
+
+            case "Reminder":
+                return field switch
+                {
+                    "Added" => $"Reminder added: {Empty(a.NewValue)}",
+                    "Done" => $"Reminder marked done: {Empty(a.OldValue)}",
+                    "Deleted" => $"Reminder deleted: {Empty(a.OldValue)}",
+                    _ => $"{field}: {Empty(a.OldValue)} to {Empty(a.NewValue)}"
+                };
 
             case "Payment":
                 if (field == "Recorded") return $"Payment recorded: {FriendlyMoney(a.NewValue)}";
@@ -355,6 +405,7 @@ public static class AuditWording
                 Title = Describe(main),
                 Details = details,
                 Reason = ReasonText(main.Reason),
+                ReasonLabel = ReasonLabel(main.EntityType, main.Field),
                 IsException = current.Any(a => a.IsException),
                 EntityType = main.EntityType,
                 EntityId = main.EntityId,

@@ -1,0 +1,36 @@
+<Window x:Class="Nexabode.Views.TenantTimelineWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Width="720" Height="680" MinWidth="560" MinHeight="420"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource AppSurfaceBrush}"
+        Foreground="{DynamicResource AppTextBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="TitleText" Style="{StaticResource SectionTitle}" FontSize="18" TextWrapping="Wrap" />
+        <TextBlock x:Name="SubText" Grid.Row="1" Style="{StaticResource MutedText}" TextWrapping="Wrap"
+                   Margin="0,4,0,12" />
+
+        <!-- The tenant timeline can be narrowed to money or to the stay. The charge flow is short, so it has no filter. -->
+        <StackPanel x:Name="FilterPanel" Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,12" Visibility="Collapsed">
+            <ComboBox x:Name="FilterBox" Width="190" SelectionChanged="Filter_Changed"
+                      AutomationProperties.Name="Show only this kind of event" />
+            <TextBlock x:Name="CountText" Style="{StaticResource MutedText}" VerticalAlignment="Center" Margin="12,0,0,0" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="ListPanel" Margin="0,0,12,0" />
+        </ScrollViewer>
+
+        <ui:Button Grid.Row="4" Content="Close" IsCancel="True" HorizontalAlignment="Right" MinWidth="90" Margin="0,14,0,0" />
+    </Grid>
+</Window>

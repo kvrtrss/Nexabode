@@ -14,9 +14,15 @@ public static class RecoverySheetPrinter
     // Returns true when the sheet was sent to the printer. 'secret' is the code or key, already formatted.
     public static bool Print(Window? owner, RecoverySheetKind kind, string? account, string secret)
     {
-        return PrintPreview.Show(owner, RecoverySheetText.Heading(kind), "sheet",
+        var printed = PrintPreview.Show(owner, RecoverySheetText.Heading(kind), "sheet",
             (width, height) => Build(kind, account, secret, DateTime.Now, width, height),
             failureNote: "You can still write it down by hand.");
+
+        // Only the fact that it was printed is written down, never the key itself.
+        if (printed)
+            AuditService.RecordQuietly("Security", "Recovery sheet printed", null, null,
+                                       RecoverySheetText.Heading(kind) + " printed on paper");
+        return printed;
     }
 
     // Always black on white, whatever theme the app is in, so it prints the same on any printer.

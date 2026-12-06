@@ -6,6 +6,7 @@
         Title="Generate rent" Width="800" SizeToContent="Height" MaxHeight="760" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{DynamicResource AppSurfaceBrush}"
+        Foreground="{DynamicResource AppTextBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI">
     <!-- Works like Record a payment: choose who the rent is for, then say how it is charged.
          Left: who. Right: how (whole month or partial) and when it is due. The buttons stay in view. -->

@@ -26,8 +26,78 @@ public partial class App : Application
             }));
     }
 
+    // The morning check started by Windows Task Scheduler: no window, no sign-in, no change to any data. It looks
+    // for things worth a pop-up, shows one if there are any, and quits.
+    private void RunNotifyCheck(bool force)
+    {
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        DispatcherUnhandledException += (_, args) =>
+        {
+            DesktopReminderTask.LogFailure(args.Exception);
+            args.Handled = true;
+            Shutdown();
+        };
+
+        try
+        {
+            var settings = AppSettings.Load();
+            var today = DateOnly.FromDateTime(Clock.Now);
+            var stamp = today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+            // The task is removed when the switch goes off, but a copy that was missed must still obey it.
+            // "--force" is for testing: it ignores the switch and the once-a-day rule.
+            if (!force && (!settings.DesktopRemindersOn || settings.DesktopReminderLastShown == stamp))
+            {
+                Shutdown();
+                return;
+            }
+
+            // No data yet (or the first Owner was never made): nothing to report, and nothing may be created here.
+            if (!DatabaseKeyProvider.DatabaseExists() || !AuthService.HasAnyAccount())
+            {
+                Shutdown();
+                return;
+            }
+
+            List<Notice> notices;
+            using (var db = AppDb.Create())
+                notices = NotificationService.BuildForDesktop(db, today, settings.ReminderLeadDays);
+
+            var reminder = DesktopReminderRules.Build(notices, today);
+            if (reminder == null)
+            {
+                Shutdown();
+                return;
+            }
+
+            if (!force) AppSettings.Update(s => s.DesktopReminderLastShown = stamp);
+
+            var exe = Environment.ProcessPath;
+            DesktopPopup.Show(reminder.Title, reminder.Body,
+                onClick: () =>
+                {
+                    // Opens Nexabode, or brings the copy that is already open to the front.
+                    if (!string.IsNullOrEmpty(exe))
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true });
+                },
+                seconds: 60,
+                whenDone: () => Shutdown());
+        }
+        catch (Exception ex)
+        {
+            DesktopReminderTask.LogFailure(ex);
+            Shutdown();
+        }
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (e.Args.Contains(DesktopReminderTask.CheckArgument, StringComparer.OrdinalIgnoreCase))
+        {
+            RunNotifyCheck(force: e.Args.Contains("--force", StringComparer.OrdinalIgnoreCase));
+            return;
+        }
+
         RegisterWindowIcon();
 
         // Only one copy of Nexabode may run at a time, so two windows can't write to the same database.
@@ -76,6 +146,8 @@ public partial class App : Application
                 string.Join("\n\n", warnings.Select(w => "- " + w)) +
                 "\n\nNexabode can still be used as normal. Please report this on the project's GitHub page so that it can be investigated.",
                 "Nexabode", MessageBoxButton.OK, MessageBoxImage.Warning);
+
+        DesktopReminderTask.SyncInBackground();   // keeps the morning pop-up pointed at this copy of Nexabode
 
         // A brand-new install has no accounts yet, so the first Owner account is created before anything else.
         if (!AuthService.HasAnyAccount())

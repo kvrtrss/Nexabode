@@ -1,0 +1,13 @@
+﻿<UserControl x:Class="Nexabode.Controls.QuietStat"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- A flat figure for the Dashboard: no card of its own, just a small label, one big number and a quiet note.
+         Meant to sit side by side inside one shared card. -->
+    <StackPanel Background="Transparent">
+        <TextBlock x:Name="LabelText" Style="{StaticResource MutedText}" />
+        <TextBlock x:Name="ValueText" FontSize="26" FontWeight="SemiBold" Margin="0,4,0,2"
+                   Foreground="{DynamicResource AppTextBrush}" />
+        <TextBlock x:Name="CaptionText" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"
+                   Foreground="{DynamicResource AppSecondaryBrush}" />
+    </StackPanel>
+</UserControl>

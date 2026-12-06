@@ -36,6 +36,9 @@ public static class AuthService
         new(() => BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString("N")));
 
     private const string SignInAudit = "(sign-in screen)";
+    private const string SignInWhat = "Sign-in";
+    internal const string FailedSignInField = "Failed sign-in";
+    internal const string FailedKeyField = "Failed recovery key attempt";
 
     // ---------- the lock ----------
 
@@ -77,11 +80,17 @@ public static class AuthService
     }
 
     // Counts one wrong attempt and saves it. Returns the new state. 'what' is for the change history.
+    // 'detail' says what was wrong, in words that never include what was typed.
     private static LockState RegisterFailure(AppDbContext db, SignInGuard guard, LockState state,
-                                             DateTime nowUtc, string what)
+                                             DateTime nowUtc, string what, string detail)
     {
         var next = LockoutRules.AfterFailure(state, nowUtc);
         Write(guard, next);
+
+        // Every wrong attempt is written down, so someone guessing at night shows up in the history.
+        AuditService.Record(db, "Security", 0, null,
+            what == SignInWhat ? FailedSignInField : FailedKeyField, null, null, detail,
+            administrator: SignInAudit);
 
         if (next.LockedUntilUtc != null)
         {
@@ -126,7 +135,12 @@ public static class AuthService
             return new SignInResult { Status = SignInStatus.Success, User = user };
         }
 
-        var next = RegisterFailure(db, guard, state, now, "Sign-in");
+        // What the history says is taken from the saved account, never from what was typed (people sometimes type their
+        // password into the username box).
+        var detail = user != null
+            ? $"Wrong password for the account \"{user.Username}\""
+            : "No account has the username that was typed";
+        var next = RegisterFailure(db, guard, state, now, SignInWhat, detail);
         return LockoutRules.IsLocked(next, now, out var lockedFor)
             ? new SignInResult { Status = SignInStatus.Locked, LockRemaining = lockedFor }
             : new SignInResult { Status = SignInStatus.Failed, AttemptsLeft = LockoutRules.AttemptsLeft(next) };
@@ -247,7 +261,7 @@ public static class AuthService
         var matches = BCrypt.Net.BCrypt.Verify(normalized, stored ?? DummyHash.Value);
         if (stored == null || !matches)
         {
-            var next = RegisterFailure(db, guard, state, now, "Owner recovery key");
+            var next = RegisterFailure(db, guard, state, now, "Owner recovery key", "The Owner recovery key that was typed is not correct");
             var locked = LockoutRules.IsLocked(next, now, out _);
             var left = LockoutRules.AttemptsLeft(next);
             return new EmergencyResult

@@ -6,6 +6,7 @@
         Title="Tenant account" Width="820" Height="760" MinWidth="680" MinHeight="540"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{DynamicResource AppSurfaceBrush}"
+        Foreground="{DynamicResource AppTextBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI">
     <Window.Resources>
         <svc:SubtractConverter x:Key="Minus" />

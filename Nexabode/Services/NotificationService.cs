@@ -59,6 +59,18 @@ public static class NotificationService
             .ToList();
     }
 
+    // Only what is worth a Windows pop-up: money due or late, moves, and the administrator's own reminders.
+    // Tips, backup and setup notices are left out, and nothing here needs a signed-in person.
+    public static List<Notice> BuildForDesktop(AppDbContext db, DateOnly today, int leadDays)
+    {
+        var soon = today.AddDays(ClampLeadDays(leadDays));
+        var list = new List<Notice>();
+        AddChargeNotices(db, today, soon, list);
+        AddStayNotices(db, today, soon, list);
+        AddReminderNotices(db, today, soon, list);
+        return list;
+    }
+
     // ---------- Read / unread ----------
 
     public static HashSet<string> ReadKeys() => (AppSettings.Load().ReadNoticeKeys ?? new()).ToHashSet();

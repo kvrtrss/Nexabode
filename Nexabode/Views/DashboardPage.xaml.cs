@@ -28,7 +28,6 @@ public partial class DashboardPage : Page
 
         // The summary boxes open the page behind their number.
         LinkCard(OccupancyCard, typeof(RoomsPage), "Open Rooms & Beds");
-        LinkCard(BedsCard, typeof(RoomsPage), "Open Rooms & Beds");
         LinkCard(CollectedCard, typeof(PaymentsPage), "Open Payments");
         LinkCard(OutstandingCard, typeof(BillingPage), "Open Billing Charges");
         Loaded += (_, _) => Setup();
@@ -164,6 +163,7 @@ public partial class DashboardPage : Page
         _selected = today;
 
         LoadStats();
+        LoadProgress();
         ShowSetupCard();
         LoadActivity();
         BuildCalendar();
@@ -189,13 +189,12 @@ public partial class DashboardPage : Page
             ? rate
             : Math.Min(99, Math.Round(rate, MidpointRounding.AwayFromZero));
 
-        OccupancyCard.Value = $"{shownRate:0}%";
-        OccupancyCard.Caption = totalBeds == 0 ? "Add rooms and beds to begin" : "of active beds, including reserved";
+        // Occupancy and occupied beds said the same thing twice, so they are one figure now.
+        OccupancyCard.Value = totalBeds == 0 ? "No beds yet" : $"{occupied} of {Fmt.Count(totalBeds, "bed")}";
+        OccupancyCard.Caption = totalBeds == 0
+            ? "Add rooms and beds to begin"
+            : $"{shownRate:0}% full, {vacant} available";
         OccupancyCard.Tone = "Info";
-
-        BedsCard.Value = $"{occupied} / {totalBeds}";
-        BedsCard.Caption = $"{Fmt.Count(vacant, "bed")} available";
-        BedsCard.Tone = vacant > 0 ? "Success" : "Neutral";
 
         // Money is summed in C# because SQLite can't add up decimal columns.
         var payments = db.Payments.Where(p => p.PaymentDate >= lastStart && !p.IsVoided).ToList();
@@ -225,6 +224,80 @@ public partial class DashboardPage : Page
         OutstandingCard.Value = Fmt.Peso(openBalances.Sum(x => x.Balance));
         OutstandingCard.Caption = overdueCount > 0 ? Fmt.Count(overdueCount, "overdue charge") : "Nothing overdue";
         OutstandingCard.Tone = overdueCount > 0 ? "Danger" : "Success";
+    }
+
+    // ---------- This month's progress ----------
+
+    // A slim summary for the current month. Every step is worked out from the records, so it ticks itself when the
+    // action is done (rent generated, a bill split, a payment recorded, a backup made). Only what is still open is
+    // listed, as small chips you can click; when everything is done the card shrinks to one quiet line.
+    private void LoadProgress()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        List<ProgressStep> steps;
+        using (var db = AppDb.Create())
+            steps = MonthProgress.Build(db, today);
+
+        var (done, total) = MonthProgress.Count(steps);
+        var monthName = today.ToString("MMMM", CultureInfo.CurrentCulture);
+        var allDone = total > 0 && done == total;
+
+        ProgressTitle.Text = allDone ? $"{monthName} is all done \u2713" : $"{monthName} progress";
+        ProgressSummary.Text = allDone || total == 0 ? "" : $"{done} of {total} done";
+
+        // The bar: the green part is done / total of the width.
+        ProgressDoneColumn.Width = new GridLength(done, GridUnitType.Star);
+        ProgressTodoColumn.Width = new GridLength(Math.Max(0, total - done), GridUnitType.Star);
+        ProgressTrack.Visibility = allDone || total == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+        // Only what still needs doing (optional steps stay out of the way).
+        ProgressList.Children.Clear();
+        foreach (var step in steps.Where(s => !s.Done && !s.Optional))
+            ProgressList.Children.Add(BuildProgressChip(step));
+        ProgressList.Visibility = ProgressList.Children.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private UIElement BuildProgressChip(ProgressStep step)
+    {
+        var text = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = 13 };
+        text.Inlines.Add(new System.Windows.Documents.Run(step.Title)
+        {
+            FontWeight = FontWeights.SemiBold,
+            Foreground = Res("AppTextBrush")
+        });
+        text.Inlines.Add(new System.Windows.Documents.Run("  " + step.Detail) { Foreground = Res("AppSecondaryBrush") });
+
+        var chip = new Border
+        {
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(12, 5, 12, 6),
+            Margin = new Thickness(0, 0, 8, 6),
+            Background = Brushes.Transparent,
+            BorderBrush = Res("AppBorderBrush"),
+            BorderThickness = new Thickness(1),
+            Cursor = Cursors.Hand,
+            ToolTip = step.OpenLabel,
+            Child = text
+        };
+
+        System.Windows.Automation.AutomationProperties.SetName(chip,
+            $"{step.Title}: {step.Detail}. Not done. {step.OpenLabel}");
+
+        chip.MouseLeftButtonUp += (_, _) => OpenProgressTarget(step.Target);
+        return chip;
+    }
+
+    private void OpenProgressTarget(NoticeTarget target)
+    {
+        switch (target)
+        {
+            case NoticeTarget.RentBilling: Go(typeof(RentBillingPage)); break;
+            case NoticeTarget.UtilityBills: Go(typeof(UtilityBillsPage)); break;
+            case NoticeTarget.BillingCharges: Go(typeof(BillingPage)); break;
+            case NoticeTarget.Payments: Go(typeof(PaymentsPage)); break;
+            case NoticeTarget.Tenants: Go(typeof(TenantsPage)); break;
+            case NoticeTarget.Settings: GoToSettings(); break;
+        }
     }
 
     // ---------- Calendar ----------
@@ -354,15 +427,16 @@ public partial class DashboardPage : Page
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 3, 0, 0),
-            Height = 4
+            Height = 6
         };
+        // One small round dot per kind of event on that day, in the same colors as the legend.
         foreach (var kind in kinds.Distinct())
             dots.Children.Add(new Border
             {
-                Width = 12,
-                Height = 4,
-                CornerRadius = new CornerRadius(2),
-                Margin = new Thickness(1, 0, 1, 0),
+                Width = 6,
+                Height = 6,
+                CornerRadius = new CornerRadius(3),
+                Margin = new Thickness(1.5, 0, 1.5, 0),
                 Background = Res(KindKey(kind) + "Brush")
             });
 
@@ -386,7 +460,10 @@ public partial class DashboardPage : Page
         return cell;
     }
 
-    private void ShowDay(DateOnly date)
+    // A busy day shows its first few entries; "+N more" opens the rest, "Show less" folds them again.
+    private const int DayPreviewCount = 3;
+
+    private void ShowDay(DateOnly date, bool showAll = false)
     {
         DayDetailTitle.Text = date.ToString("dddd, MMMM d", CultureInfo.CurrentCulture);
         DayDetailList.Children.Clear();
@@ -402,7 +479,8 @@ public partial class DashboardPage : Page
             return;
         }
 
-        foreach (var item in items)
+        var hidden = showAll ? 0 : Math.Max(0, items.Count - DayPreviewCount);
+        foreach (var item in items.Take(items.Count - hidden))
         {
             var row = new Grid { Margin = new Thickness(0, 0, 0, 8) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -449,6 +527,23 @@ public partial class DashboardPage : Page
 
             DayDetailList.Children.Add(row);
         }
+
+        if (items.Count > DayPreviewCount)
+        {
+            var more = new TextBlock
+            {
+                Text = hidden > 0 ? $"+{hidden} more" : "Show less",
+                Foreground = Res("AppPrimaryBrush"),
+                FontWeight = FontWeights.SemiBold,
+                Cursor = Cursors.Hand,
+                Margin = new Thickness(14, 2, 0, 0),
+                ToolTip = hidden > 0 ? "Show every entry for this day" : "Show fewer entries"
+            };
+            System.Windows.Automation.AutomationProperties.SetName(more,
+                hidden > 0 ? $"Show {Fmt.Count(hidden, "more entry", "more entries")}" : "Show fewer entries");
+            more.MouseLeftButtonUp += (_, _) => ShowDay(date, showAll: hidden > 0);
+            DayDetailList.Children.Add(more);
+        }
     }
 
     // ---------- Recent activity ----------
@@ -471,7 +566,11 @@ public partial class DashboardPage : Page
 
         using var db = AppDb.Create();
 
+        // Sign-ins, reminders and archiving are left out here (the loop below would skip them anyway), so that a busy
+        // week of them can never push real activity out of the 400 newest records.
         var entries = db.AuditLog.AsNoTracking()
+            .Where(a => a.EntityType != "Security" && a.EntityType != "Reminder"
+                        && a.Field != "Archived" && a.Field != "Unarchived")
             .OrderByDescending(a => a.Id).Take(400).ToList();
         var events = AuditWording.Group(entries.Select(a => new AuditItem(
             a.Id, a.ChangedAt, a.Administrator, a.EntityType, a.Field, a.OldValue, a.NewValue,
@@ -519,6 +618,8 @@ public partial class DashboardPage : Page
         {
             // Sign-in, password and account changes stay in Settings > Change history only.
             if (e.Category is "Account" or "Security") continue;
+            // Archiving and reminders are housekeeping, not something that happened to the house.
+            if (AuditWording.IsHousekeeping(e.EntityType, e.Field)) continue;
             var fields = e.AllFields;
 
             // ----- Payments -----
@@ -632,7 +733,7 @@ public partial class DashboardPage : Page
                 Add(e, "Billing updated", Joined(e), null, "Info", Wpf.Ui.Controls.SymbolRegular.Receipt24);
 
             // ----- Backups -----
-            else if (e.EntityType == "Backup")
+            else if (e.EntityType == "Backup" && e.Field == "Created")
                 Add(e, "Backup created", AfterColon(e.Title), null, "Success", Wpf.Ui.Controls.SymbolRegular.Save24);
 
             // Receipt prints and anything else are not activity worth a dashboard row.
@@ -656,7 +757,7 @@ public partial class DashboardPage : Page
         }
 
         ActivityList.Children.Clear();
-        var latest = items.OrderByDescending(i => i.When).Take(7).ToList();
+        var latest = items.OrderByDescending(i => i.When).Take(5).ToList();
 
         if (latest.Count == 0)
         {
@@ -675,20 +776,20 @@ public partial class DashboardPage : Page
 
     private UIElement MakeActivityRow(ActivityItem item)
     {
-        var row = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+        var row = new Grid { Margin = new Thickness(0, 0, 0, 14) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
+        // The icon says what happened; its color (matching the title) says how it counts.
         var icon = new Border
         {
             Width = 34,
             Height = 34,
             CornerRadius = new CornerRadius(8),
             Margin = new Thickness(0, 0, 12, 0),
+            VerticalAlignment = VerticalAlignment.Top,
             Background = Res(item.Tone + "SoftBrush"),
-            // The icon says what happened; its colour (matching the title) says how it counts: green for money in,
-            // indigo for a move, grey for a move-out, red for something overdue.
             Child = new Wpf.Ui.Controls.SymbolIcon(item.Icon, 18)
             {
                 Foreground = Res(item.Tone + "Brush"),
@@ -697,27 +798,24 @@ public partial class DashboardPage : Page
             }
         };
 
+        var when = item.HasTime
+            ? $"{AuditWording.DayLabel(item.When, Clock.Now)}, {AuditWording.TimeText(item.When)}"
+            : Fmt.Date(DateOnly.FromDateTime(item.When));
+        var note = string.IsNullOrWhiteSpace(item.Detail) ? when : $"{item.Detail}  \u00B7  {when}";
+
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock
         {
             Text = item.Title,
-            FontSize = 12,
             FontWeight = FontWeights.SemiBold,
             Foreground = Res(item.Tone + "Brush")
         });
         text.Children.Add(new TextBlock
         {
-            Text = item.Detail,
+            Text = note,
             Style = (Style)FindResource("MutedText"),
-            TextTrimming = TextTrimming.CharacterEllipsis
-        });
-        text.Children.Add(new TextBlock
-        {
-            Text = item.HasTime
-                ? $"{AuditWording.DayLabel(item.When, Clock.Now)}, {AuditWording.TimeText(item.When)}"
-                : Fmt.Date(DateOnly.FromDateTime(item.When)),
-            Style = (Style)FindResource("MutedText"),
-            FontSize = 12
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            ToolTip = note
         });
         Grid.SetColumn(text, 1);
 
@@ -730,7 +828,7 @@ public partial class DashboardPage : Page
             {
                 Text = Fmt.Peso(amount),
                 FontWeight = FontWeights.SemiBold,
-                VerticalAlignment = VerticalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(8, 0, 0, 0),
                 Foreground = Res("AppTextBrush")
             };

@@ -159,10 +159,7 @@ public partial class UtilityBillsPage : Page
     {
         if (ids.Count == 0) return;
 
-        using var db = AppDb.Create();
-        foreach (var bill in db.UtilityBills.Where(b => ids.Contains(b.Id)).ToList())
-            bill.IsArchived = archived;
-        db.SaveChanges();
+        ArchiveActions.UtilityBills(ids, archived);   // saves the change and its history entry together
 
         LoadBills();
     }

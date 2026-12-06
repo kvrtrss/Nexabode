@@ -8,7 +8,8 @@ using Wpf.Ui.Controls;
 
 namespace Nexabode.Views;
 
-// Signs the person out when Nexabode has been left untouched for the time chosen in Settings (IdleRules).
+// Signs the person out when Nexabode has been left untouched for the time chosen in Settings (IdleRules), and also when the
+// date or time of the PC is changed while they are signed in (see IdleRules.ClockChanged).
 // "Touched" means a key press, a click, the mouse wheel or the mouse really moving, in any Nexabode window (dialogs too).
 // One monitor lives as long as the main window; a new main window (after a theme change) starts its own.
 public sealed class IdleMonitor
@@ -17,8 +18,11 @@ public sealed class IdleMonitor
     public static int Minutes { get; set; } = IdleRules.Normalize(AppSettings.Load().IdleTimeoutMinutes);
 
     private readonly Action<int> _signOut;
+    private readonly Action _signOutClockChanged;
+    private DateTime _lastClock = DateTime.UtcNow;                 // the PC's clock at the last look
+    private long _lastTimer = Stopwatch.GetTimestamp();            // the computer's own timer at the last look
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
-    private readonly Stopwatch _sinceActivity = Stopwatch.StartNew();   // not the clock, so changing the PC's time cannot sign anyone out
+    private readonly Stopwatch _sinceActivity = Stopwatch.StartNew();   // idle time is counted with the timer, not the clock, so changing the PC's time cannot cut it short or stretch it
     private IdleWarningWindow? _warning;
     private POINT _lastCursor;
     private bool _stopped;
@@ -29,10 +33,11 @@ public sealed class IdleMonitor
     [DllImport("user32.dll")]
     private static extern bool GetCursorPos(out POINT point);
 
-    // 'signOut' is told how many minutes of no activity ended the session.
-    public IdleMonitor(Action<int> signOut)
+    // 'signOut' is told how many minutes of no activity ended the session. 'signOutClockChanged' runs when the PC's date or time was changed.
+    public IdleMonitor(Action<int> signOut, Action signOutClockChanged)
     {
         _signOut = signOut;
+        _signOutClockChanged = signOutClockChanged;
         GetCursorPos(out _lastCursor);
         InputManager.Current.PreProcessInput += OnInput;
         _timer.Tick += (_, _) => Tick();
@@ -80,6 +85,21 @@ public sealed class IdleMonitor
 
     private void Tick()
     {
+        // The date or time was changed: end the session, whatever the inactivity setting is (even "Never").
+        var clockNow = DateTime.UtcNow;
+        var timerNow = Stopwatch.GetTimestamp();
+        var clockElapsed = clockNow - _lastClock;
+        var realElapsed = TimeSpan.FromSeconds((timerNow - _lastTimer) / (double)Stopwatch.Frequency);
+        _lastClock = clockNow;
+        _lastTimer = timerNow;
+
+        if (IdleRules.ClockChanged(clockElapsed, realElapsed))
+        {
+            Stop();
+            _signOutClockChanged();
+            return;
+        }
+
         var minutes = Minutes;
         var idle = _sinceActivity.Elapsed;
 
@@ -132,6 +152,7 @@ public sealed class IdleWarningWindow : Window
         ShowInTaskbar = false;
         BorderThickness = new Thickness(1);
         SetResourceReference(BackgroundProperty, "AppSurfaceBrush");
+        SetResourceReference(ForegroundProperty, "AppTextBrush");   // the texts below are plain, so they need the theme text color too
         SetResourceReference(BorderBrushProperty, "AppBorderBrush");
         FontFamily = new System.Windows.Media.FontFamily("Segoe UI Variable Text, Segoe UI");
 

@@ -76,6 +76,8 @@
                 <ui:Button.ContextMenu>
                     <ContextMenu>
                         <MenuItem x:Name="AccountButton" Header="Tenant account" Click="ViewAccount_Click" IsEnabled="False" />
+                        <MenuItem x:Name="TimelineButton" Header="Charge timeline" Click="ChargeTimeline_Click" IsEnabled="False"
+                                  ToolTip="Follow the selected charge from the stay to payment and receipt." />
                         <Separator />
                         <MenuItem x:Name="ArchiveButton" Header="Archive" Click="Archive_Click" IsEnabled="False" />
                         <MenuItem x:Name="UnarchiveButton" Header="Unarchive" Click="Unarchive_Click" IsEnabled="False" />

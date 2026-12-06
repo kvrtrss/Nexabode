@@ -6,6 +6,7 @@
         Title="Forgot password" Width="440" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{DynamicResource AppSurfaceBrush}"
+        Foreground="{DynamicResource AppTextBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI">
     <StackPanel Margin="24">
         <TextBlock Text="Forgot your password?" Style="{StaticResource SectionTitle}"

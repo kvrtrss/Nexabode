@@ -8,8 +8,16 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>   <!-- only for the Windows pop-up (NotifyIcon) -->
     <ApplicationIcon>Assets\Nexabode.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <!-- Windows Forms is used for one thing only (the pop-up). Without these two lines its names would clash with WPF's
+       (Application, Button, Color...) in every file. The pop-up code spells out System.Windows.Forms in full. -->
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
 
 	<PropertyGroup Condition="'$(Configuration)' == 'Release'">
 		<DebugType>none</DebugType>
@@ -21,6 +29,7 @@
   <ItemGroup>
     <Resource Include="Assets\Nexabode.ico" />
     <Resource Include="Assets\logo.png" />
+    <Resource Include="Assets\logo-dark.png" />
   </ItemGroup>
 
   <ItemGroup>
@@ -30,7 +39,7 @@
 
   <ItemGroup>
     <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="10.0.14" />
     <PackageReference Include="SQLite3MC.PCLRaw.bundle" Version="2.6.1" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
   </ItemGroup>
