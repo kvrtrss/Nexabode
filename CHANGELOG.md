@@ -472,3 +472,12 @@ All notable changes to this project are listed here.
 ### For developers
 - No database change: the data version stays 4, and every new history event fits the existing columns
 - New tests for month progress, the tenant and charge timelines, the change history query and export, and the desktop reminder wording (`MonthProgressTests`, `TenantTimelineTests`, `AuditLogTests`, `DesktopReminderRulesTests`)
+
+## [1.6.1] - A slimmer side bar
+
+### Changed
+- The side bar is narrower (about 17% less width), and the account card and Log out button fit it more tightly, so every page gets more room
+- The README screenshots were retaken, with names, phone numbers, passwords, the recovery key and the Windows user folder blurred, and screenshots of the four Settings tabs were added
+
+### For developers
+- No database change: the data version stays 4
