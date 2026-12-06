@@ -265,6 +265,7 @@ public partial class NotificationsPage : Page
                 DueDate = due,
                 Note = string.IsNullOrWhiteSpace(v[2]) ? null : v[2].Trim()
             });
+            AuditService.Record(db, "Reminder", 0, null, "Added", null, v[0].Trim(), $"Reminder for {Fmt.Date(due)}");
             db.SaveChanges();
         }
 
@@ -279,6 +280,7 @@ public partial class NotificationsPage : Page
             if (reminder != null)
             {
                 reminder.IsDone = true;
+                AuditService.Record(db, "Reminder", reminder.Id, null, "Done", reminder.Title, null, "Marked as done");
                 db.SaveChanges();
             }
         }
@@ -296,6 +298,7 @@ public partial class NotificationsPage : Page
             var reminder = db.Reminders.Find(reminderId);
             if (reminder != null)
             {
+                AuditService.Record(db, "Reminder", reminder.Id, null, "Deleted", reminder.Title, null, "Deleted from the list");
                 db.Reminders.Remove(reminder);
                 db.SaveChanges();
             }

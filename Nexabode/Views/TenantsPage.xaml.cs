@@ -292,6 +292,7 @@ public partial class TenantsPage : Page
     {
         var filter = (FilterCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All tenants";
         var query = SearchBox.Text.Trim();
+        var queryKey = PhoneRules.SearchKey(query);
         var showArchived = ShowArchivedCheck.IsChecked == true;
         var month = MonthPick.SelectedMonth;
 
@@ -315,6 +316,7 @@ public partial class TenantsPage : Page
             .Where(r => query == ""
                 || r.FullName.Contains(query, StringComparison.OrdinalIgnoreCase)
                 || (r.Contact ?? "").Contains(query, StringComparison.OrdinalIgnoreCase)
+                || (queryKey.Length >= 3 && PhoneRules.SearchKey(r.Contact).Contains(queryKey))   // 09175550102 finds both 0917 555 0102 and +63 917 555 0102
                 || r.CurrentBed.Contains(query, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
@@ -372,7 +374,6 @@ public partial class TenantsPage : Page
         var t = Current;
         ViewButton.IsEnabled = t != null;
         EditTenantButton.IsEnabled = t != null;
-        AccountToolbarButton.IsEnabled = t != null;
         MoveInToolbarButton.IsEnabled = t is { Status: "Moved out" or "No stay yet" };
         MoveOutToolbarButton.IsEnabled = t is { Status: "Staying" or "Moving out" or "Reserved" };
         MoveOutToolbarButton.Content = t?.Status == "Reserved" ? "Cancel reservation" : "Move out";
@@ -380,7 +381,8 @@ public partial class TenantsPage : Page
         _details?.Refresh();   // keeps an open details window up to date after every action
     }
 
-    // Everything this tenant owes and has paid, in one window. Also reachable from the details window.
+    // Everything this tenant owes and has paid, in one window. Opened from the details window (there is no button for it
+    // on the Tenants page toolbar any more).
     internal void ViewAccount_Click(object sender, RoutedEventArgs e)
     {
         if (Current is not { } t) return;
@@ -528,13 +530,6 @@ public partial class TenantsPage : Page
         if (t == null || t.Stays.All(s => s.Id != occupancyId)) return;
 
         StayActions.Edit(Owner, occupancyId, () => Reload(t.Id));
-    }
-
-    internal void StayHistory_Click(object sender, RoutedEventArgs e)
-    {
-        var t = Current;
-        if (t == null) return;
-        AuditHistoryWindow.ShowFor(Owner, t.Id, t.FullName);
     }
 
     internal void RefundDeposit_Click(object sender, RoutedEventArgs e)
@@ -822,34 +817,20 @@ public partial class TenantsPage : Page
 
         var today = StayQueries.Today;
 
-        // Beds with an ongoing (or open-ended reserved) stay can't take a stay with no end date,
-        // but they stay in the list because a finished stay may still fit before it.
-        var ongoing = db.Occupancies.Where(o => o.MoveOutDate == null).Select(o => o.BedId).ToList();
-
-        var freeFrom = db.Occupancies
-            .CurrentOrUpcoming(today)
-            .Where(o => o.MoveOutDate != null)
-            .Select(o => new { o.BedId, o.MoveOutDate })
-            .ToList()
-            .GroupBy(x => x.BedId)
-            .ToDictionary(g => g.Key, g => g.Max(x => x.MoveOutDate!.Value).AddDays(1));
-
-        string Note(int bedId) =>
-            ongoing.Contains(bedId) ? "  - occupied (no move-out date)"
-            : freeFrom.TryGetValue(bedId, out var freeDay) ? $"  - free from {Fmt.Date(freeDay)}"
-            : "";
-
-        // Listed by floor, then room, then bed. The note on each line says which beds are taken or free later.
+        // Only beds that are free are offered: one somebody is in, or has booked for later, is not listed at all.
+        // Listed by floor, then room, then bed.
+        var taken = BedListRules.TakenBedIds(db, today);
         var beds = BedListRules.Order(db.Beds
                 .Include(b => b.Room)
-                .Where(b => b.IsActive && b.Room.IsActive && !b.IsMaintenance && !b.Room.IsMaintenance)
+                .Where(b => b.IsActive && b.Room.IsActive && !b.IsMaintenance && !b.Room.IsMaintenance && !taken.Contains(b.Id))
                 .ToList())
-            .Select(b => BedChoice.From(b, Note(b.Id), isFree: !ongoing.Contains(b.Id) && !freeFrom.ContainsKey(b.Id)))
+            .Select(b => BedChoice.From(b))
             .ToList();
 
         if (beds.Count == 0)
         {
-            Say.Info("There are no beds to move into. Add a bed, or end maintenance on one, on the Rooms & Beds page.");
+            Say.Info("There is no free bed to move into. Beds that are occupied or booked are not listed. " +
+                     "Add a bed, end a stay, or end maintenance on the Rooms & Beds page.");
             return;
         }
 

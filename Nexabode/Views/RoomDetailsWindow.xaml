@@ -5,6 +5,7 @@
         Title="Room details" Width="560" SizeToContent="Height" MaxHeight="780" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{DynamicResource AppSurfaceBrush}"
+        Foreground="{DynamicResource AppTextBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI">
     <Grid Margin="24">
         <Grid.RowDefinitions>

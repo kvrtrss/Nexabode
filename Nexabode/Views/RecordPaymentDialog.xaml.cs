@@ -22,6 +22,7 @@ public partial class RecordPaymentDialog : Window
     public decimal SavedApplied { get; private set; }
 
     private bool _ready;
+    private decimal _held;          // the deposit the selected tenant holds (used when the method is Deposit)
     private bool _loadingPayFor;
     private int? _wantedCharge;   // a charge to pick as soon as the tenant's charges are loaded
 
@@ -64,10 +65,36 @@ public partial class RecordPaymentDialog : Window
     private void UpdateReferenceBox()
     {
         var method = MethodCombo.Text?.Trim() ?? "";
-        var needsReference = method.Length > 0 && !method.Equals("Cash", StringComparison.OrdinalIgnoreCase);
+        var needsReference = method.Length > 0 && !method.Equals("Cash", StringComparison.OrdinalIgnoreCase)
+                             && !DepositPaymentRules.IsDepositMethod(method);   // nothing outside to refer to for a deposit
 
         if (!needsReference) ReferenceBox.Text = "";
         ReferencePanel.Visibility = needsReference ? Visibility.Visible : Visibility.Collapsed;
+        UpdateDepositState();
+    }
+
+    private bool IsDeposit => DepositPaymentRules.IsDepositMethod(MethodCombo.Text);
+
+    // With the method Deposit, the tenant's deposit is looked up. With none, the payment cannot be recorded.
+    private void UpdateDepositState()
+    {
+        if (!IsDeposit || SelectedTenantId is not int tenantId)
+        {
+            DepositNote.Visibility = Visibility.Collapsed;
+            RecordButton.IsEnabled = true;
+            _held = 0;
+            UpdateFillButton();
+            return;
+        }
+
+        using var db = AppDb.Create();
+        _held = DepositService.Summary(db, tenantId).Held;
+
+        DepositNote.Text = DepositPaymentRules.HeldText(_held);
+        DepositNote.Foreground = (System.Windows.Media.Brush)Application.Current.FindResource(_held > 0 ? "AppSecondaryBrush" : "DangerBrush");
+        DepositNote.Visibility = Visibility.Visible;
+        RecordButton.IsEnabled = _held > 0;
+        UpdateFillButton();
     }
 
     // The receipt number starts again each year, so the payment date can change which number is next.
@@ -81,7 +108,11 @@ public partial class RecordPaymentDialog : Window
     private void LoadTenants(int? select)
     {
         using var db = AppDb.Create();
+
+        // Only tenants with something unpaid are listed. A tenant with a zero balance has nothing to pay.
+        var owing = PaymentCandidates.TenantIdsWithBalance(db);
         var tenants = db.Tenants.OrderBy(t => t.FullName).ToList()
+            .Where(t => owing.Contains(t.Id))
             .Select(t => new PaymentsPage.TenantOption { Id = t.Id, Name = t.FullName })
             .ToList();
 
@@ -109,6 +140,7 @@ public partial class RecordPaymentDialog : Window
             ChargePanel.Visibility = Visibility.Collapsed;
             UpdateFillButton();
             SummaryText.Text = "Select a tenant to begin.";
+            UpdateDepositState();
             return;
         }
 
@@ -127,6 +159,7 @@ public partial class RecordPaymentDialog : Window
         var overdue = open.Where(r => r.Status == "Overdue").Sum(r => r.Balance);
 
         SummaryText.Text = $"Balance {Fmt.Peso(billed - paid)}  -  Overdue {Fmt.Peso(overdue)}";
+        UpdateDepositState();
 
         // Opened from an unpaid charge: pick "One specific charge" and that charge.
         if (_wantedCharge is int wanted)
@@ -214,6 +247,7 @@ public partial class RecordPaymentDialog : Window
     {
         if (PayForCombo.SelectedItem is not PaymentsPage.PayForOption option) return null;
         var amount = option.Specific ? (ChargeList.SelectedItem as PaymentsPage.OpenChargeRow)?.Balance : option.Suggested;
+        if (IsDeposit && amount != null) amount = Math.Min(amount.Value, _held);   // a deposit payment cannot be more than the deposit
         return amount > 0 ? amount : null;
     }
 
@@ -271,7 +305,7 @@ public partial class RecordPaymentDialog : Window
         var plan = PaymentsPage.PlanAllocations(db, tenantId, Math.Round(typed, 2), chosenChargeId, item);
         if (plan.Allocations == null) return;
 
-        ChangeHint.Text = plan.Change > 0
+        ChangeHint.Text = plan.Change > 0 && !IsDeposit
             ? $"Applies {Fmt.Peso(plan.Applied)}.  Change to return: {Fmt.Peso(plan.Change)}."
             : $"Applies {Fmt.Peso(plan.Applied)}.";
         ChangeHint.Foreground = (System.Windows.Media.Brush)Application.Current.FindResource(
@@ -347,7 +381,28 @@ public partial class RecordPaymentDialog : Window
         }
 
         var purpose = option.Specific ? "one specific charge" : item ?? "oldest charges first";
-        var confirm = ConfirmActionDialog.YesNo(
+        var fromDeposit = IsDeposit;
+
+        // Paying from the deposit: the tenant must hold enough deposit, and there can be no change.
+        decimal heldBefore = 0;
+        if (fromDeposit)
+        {
+            using (var look = AppDb.Create())
+                heldBefore = DepositService.Summary(look, tenant.Id).Held;
+
+            var blocked = DepositPaymentRules.BlockedReason(heldBefore, amount, plannedChange, plannedApplied);
+            if (blocked != null)
+            {
+                Say.Info(blocked);
+                UpdateDepositState();
+                return;
+            }
+        }
+
+        var confirm = fromDeposit
+            ? ConfirmActionDialog.YesNo(DepositPaymentRules.ConfirmText(tenant.Name, heldBefore, plannedApplied, chargeCount, purpose),
+                                        "Confirm payment", confirmText: "Pay from deposit")
+            : ConfirmActionDialog.YesNo(
             $"Record a payment from {tenant.Name}?\n\n" +
             $"Amount received:   {Fmt.Peso(amount)}\n" +
             $"Applied to {Fmt.Count(chargeCount, "charge")}:   {Fmt.Peso(plannedApplied)}\n" +
@@ -375,21 +430,36 @@ public partial class RecordPaymentDialog : Window
                 return;
             }
 
+            // The deposit is checked again inside the transaction, in case it changed while the confirmation was open.
+            if (fromDeposit)
+            {
+                var heldNow = DepositService.Summary(db, tenant.Id).Held;
+                var blockedNow = DepositPaymentRules.BlockedReason(heldNow, plan.Applied, plan.Change, plan.Applied);
+                if (blockedNow != null)
+                {
+                    transaction.Rollback();
+                    Say.Info(blockedNow + "\n\nThe deposit changed while you were confirming. Nothing was saved.");
+                    UpdateDepositState();
+                    return;
+                }
+            }
+
             var newPayment = new Payment
             {
                 TenantId = tenant.Id,
                 PaymentDate = DateOnly.FromDateTime(payDate),
                 Amount = plan.Applied,        // what counts toward the charges
-                AmountReceived = amount,      // what the tenant handed over
-                Method = Blank(MethodCombo.Text),
-                ReferenceNo = Blank(ReferenceBox.Text),
-                Remarks = Blank(RemarksBox.Text),
+                AmountReceived = fromDeposit ? null : amount,      // what the tenant handed over (nothing is handed over from a deposit)
+                Method = fromDeposit ? DepositPaymentRules.Method : Blank(MethodCombo.Text),
+                Source = fromDeposit ? DepositService.PaymentSource : null,   // marks it as paid from the deposit, so the deposit goes down
+                ReferenceNo = fromDeposit ? null : Blank(ReferenceBox.Text),
+                Remarks = fromDeposit ? Blank(RemarksBox.Text) ?? "Paid from deposit" : Blank(RemarksBox.Text),
                 Allocations = plan.Allocations
             };
             db.Payments.Add(newPayment);
             db.SaveChanges();       // also gives the payment its receipt number
             AuditService.Record(db, "Payment", newPayment.Id, tenant.Id, "Recorded", null,
-                                plan.Applied.ToString("0.00", CultureInfo.InvariantCulture), "Payment recorded");
+                                plan.Applied.ToString("0.00", CultureInfo.InvariantCulture), fromDeposit ? "Paid from deposit" : "Payment recorded");
             db.SaveChanges();       // so the dashboard's Recent activity knows exactly when this happened
             transaction.Commit();   // the payment and its allocations are saved together or not at all
 

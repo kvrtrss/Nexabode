@@ -37,13 +37,6 @@ public partial class NewUtilityBillDialog : Window
     private static bool TryMoney(string text, out decimal value) =>
         decimal.TryParse(text, NumberStyles.Number, CultureInfo.CurrentCulture, out value);
 
-    // The two period dates only appear when "A custom period" is chosen.
-    private void PeriodMode_Changed(object sender, RoutedEventArgs e)
-    {
-        if (PeriodPanel == null) return;   // still loading
-        PeriodPanel.Visibility = CustomPeriodRadio.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-    }
-
     private void AddBill_Click(object sender, RoutedEventArgs e)
     {
         var start = _start;
@@ -70,43 +63,9 @@ public partial class NewUtilityBillDialog : Window
             return;
         }
 
-        // Optional billing period: both dates, or neither (then the bill covers the whole month).
-        var custom = CustomPeriodRadio.IsChecked == true;
-        if (custom && (PeriodFromPicker.SelectedDate == null || PeriodToPicker.SelectedDate == null))
-        {
-            Say.Info("Select both dates of the billing period, or choose \"The whole month\".");
-            return;
-        }
-
+        // A bill always covers the whole month it is listed under.
         DateOnly? periodStart = null;
         DateOnly? periodEnd = null;
-        if (custom)
-        {
-            var from = DateOnly.FromDateTime(PeriodFromPicker.SelectedDate!.Value);
-            var to = DateOnly.FromDateTime(PeriodToPicker.SelectedDate!.Value);
-            if (to < from)
-            {
-                Say.Info("The billing period cannot end before it starts. Select an end date on or after the start date.");
-                return;
-            }
-            if (to.DayNumber - from.DayNumber > 366)
-            {
-                Say.Info("The billing period cannot be longer than one year. Change the start or end date.");
-                return;
-            }
-
-            var monthEnd = start.AddMonths(1).AddDays(-1);
-            if (to < start || from > monthEnd)
-            {
-                var ask = ConfirmActionDialog.YesNo(
-                    "This billing period does not fall within the selected month, but the bill will still be listed under that month. Continue?",
-                    "Billing period", confirmText: "Continue");
-                if (ask != MessageBoxResult.Yes) return;
-            }
-
-            periodStart = from;
-            periodEnd = to;
-        }
 
         // A bill for a month that has not started yet is usually a slip of the month on the page.
         if (start > BillingHelpers.CurrentMonthStart())

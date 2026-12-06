@@ -182,8 +182,16 @@ public static class ThemeService
     {
         var color = Parse(hex);
         color.A = alpha;
-        var brush = new SolidColorBrush(color);
-        brush.Freeze();
-        Application.Current.Resources[key] = brush;
+
+        // Change the color of the brush that is already there. Everything that holds this brush (including items built in
+        // code, such as the calendar or the room chips) then follows a theme change at once. Replacing the brush with a new
+        // one would leave those items with the old color, for example dark text on a dark background.
+        if (Application.Current.Resources[key] is SolidColorBrush existing && !existing.IsFrozen)
+        {
+            existing.Color = color;
+            return;
+        }
+
+        Application.Current.Resources[key] = new SolidColorBrush(color);   // not frozen, so the next theme change can update it
     }
 }

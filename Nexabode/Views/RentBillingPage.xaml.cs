@@ -50,7 +50,7 @@ public partial class RentBillingPage : Page
         _emptyMessage = EmptyText.Text;
 
         // Right-click on a row offers the same actions as the buttons.
-        GridMenu.Attach(RentGrid, EditRentButton, RestoreRentButton, VoidRentButton, ArchiveButton, UnarchiveButton);
+        GridMenu.Attach(RentGrid, TimelineButton, EditRentButton, RestoreRentButton, VoidRentButton, ArchiveButton, UnarchiveButton);
         Loaded += (_, _) => Setup();
     }
 
@@ -89,6 +89,12 @@ public partial class RentBillingPage : Page
         if (MoreButton.ContextMenu is not { } menu) return;
         menu.PlacementTarget = MoreButton;
         menu.IsOpen = true;
+    }
+
+    // "Charge timeline": the whole life of the selected rent charge, from the stay to how it ended.
+    private void ChargeTimeline_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedRow is { ChargeId: int chargeId }) TenantTimelineWindow.ShowForCharge(Window.GetWindow(this), chargeId);
     }
 
     private void ShowArchived_Changed(object sender, RoutedEventArgs e)
@@ -136,10 +142,7 @@ public partial class RentBillingPage : Page
     {
         if (ids.Count == 0) return;
 
-        using var db = AppDb.Create();
-        foreach (var charge in db.Charges.IgnoreQueryFilters().Where(c => ids.Contains(c.Id)).ToList())
-            charge.IsArchived = archived;
-        db.SaveChanges();
+        ArchiveActions.Charges(ids, archived);   // saves the change and its history entry together
 
         LoadList();
     }
@@ -164,6 +167,7 @@ public partial class RentBillingPage : Page
 
     private void UpdateButtons()
     {
+        TimelineButton.IsEnabled = SelectedRow is { Generated: true, ChargeId: not null };
         EditRentButton.IsEnabled = SelectedRow is { Generated: true, IsVoided: false, ChargeId: not null };
         RestoreRentButton.IsEnabled = SelectedRow is { Generated: true, IsVoided: true, ChargeId: not null };
         VoidRentButton.IsEnabled = SelectedRow is { Generated: true, IsVoided: false, ChargeId: not null };

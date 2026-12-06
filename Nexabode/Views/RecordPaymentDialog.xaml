@@ -6,6 +6,7 @@
         Title="Record a payment" Width="800" SizeToContent="Height" MaxHeight="760" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{DynamicResource AppSurfaceBrush}"
+        Foreground="{DynamicResource AppTextBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI">
     <!-- Recording a payment has its own window, so the Payments page keeps all its room for the list.
          Left: who is paying and for what. Right: how and when. The buttons stay in view when the fields scroll. -->
@@ -86,8 +87,12 @@
                         <ComboBoxItem Content="Cash" />
                         <ComboBoxItem Content="GCash" />
                         <ComboBoxItem Content="Bank transfer" />
+                        <ComboBoxItem Content="Deposit" />
                         <ComboBoxItem Content="Other" />
                     </ComboBox>
+
+                    <!-- Shown only when the method is Deposit: how much deposit the tenant holds. -->
+                    <TextBlock x:Name="DepositNote" Visibility="Collapsed" FontWeight="SemiBold" Margin="0,-6,0,12" />
 
                     <!-- Only for payments that come with a reference from outside (GCash, bank, check). Hidden for cash. -->
                     <StackPanel x:Name="ReferencePanel" Visibility="Collapsed">
@@ -120,7 +125,7 @@
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
                 <ui:Button Content="Cancel" IsCancel="True" MinWidth="90" Margin="0,0,8,0" />
-                <ui:Button Content="Record payment" Appearance="Primary" IsDefault="True" MinWidth="150"
+                <ui:Button x:Name="RecordButton" Content="Record payment" Appearance="Primary" IsDefault="True" MinWidth="150"
                            FontWeight="SemiBold" Click="RecordPayment_Click" />
             </StackPanel>
         </Grid>

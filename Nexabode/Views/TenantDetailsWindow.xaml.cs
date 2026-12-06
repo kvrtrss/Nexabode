@@ -183,7 +183,7 @@ public partial class TenantDetailsWindow : Window
 
     private void ViewAccount_Click(object sender, RoutedEventArgs e) => _page.ViewAccount_Click(sender, e);
     private void EditTenant_Click(object sender, RoutedEventArgs e) => _page.EditTenant_Click(sender, e);
-    private void StayHistory_Click(object sender, RoutedEventArgs e) => _page.StayHistory_Click(sender, e);
+    private void Timeline_Click(object sender, RoutedEventArgs e) => TenantTimelineWindow.ShowForTenant(this, _tenantId, DetailName.Text);
     private void MoveIn_Click(object sender, RoutedEventArgs e) => _page.MoveIn_Click(sender, e);
     private void MoveOut_Click(object sender, RoutedEventArgs e) => _page.MoveOut_Click(sender, e);
     private void EditStay_Click(object sender, RoutedEventArgs e) => _page.EditStay_Click(sender, e);

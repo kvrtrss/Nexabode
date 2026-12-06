@@ -5,9 +5,11 @@
         Width="1100" Height="680" MinWidth="800" MinHeight="420"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{DynamicResource AppSurfaceBrush}"
+        Foreground="{DynamicResource AppTextBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI">
     <Grid Margin="24">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -15,25 +17,59 @@
 
         <TextBlock x:Name="TitleText" Style="{StaticResource SectionTitle}" FontSize="18" Margin="0,0,0,10" />
 
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
-            <ui:TextBox x:Name="SearchBox" Width="300" PlaceholderText="Search the history"
-                        TextChanged="SearchBox_TextChanged" />
-            <ComboBox x:Name="CategoryBox" Width="160" Margin="10,0,0,0" SelectionChanged="Filter_Changed"
-                      AutomationProperties.Name="Show only this kind of change" />
-            <CheckBox x:Name="TechCheck" Content="Technical view" Margin="14,0,0,0" VerticalAlignment="Center"
-                      Checked="Technical_Changed" Unchecked="Technical_Changed"
-                      ToolTip="Show every stored record in a table, with the raw field names and values" />
-            <TextBlock x:Name="CountText" Style="{StaticResource MutedText}"
-                       VerticalAlignment="Center" Margin="16,0,0,0" />
-        </StackPanel>
+        <!-- Filters: every control has a label above it. They wrap onto a second line in a narrow window. -->
+        <WrapPanel Grid.Row="1" Margin="0,0,0,6">
+            <StackPanel Margin="0,0,10,8">
+                <TextBlock Text="Search" Style="{StaticResource MutedText}" Margin="0,0,0,3" />
+                <ui:TextBox x:Name="SearchBox" Width="230" PlaceholderText="Words in the history"
+                            TextChanged="SearchBox_TextChanged" />
+            </StackPanel>
+            <StackPanel Margin="0,0,10,8">
+                <TextBlock Text="Kind of change" Style="{StaticResource MutedText}" Margin="0,0,0,3" />
+                <ComboBox x:Name="CategoryBox" Width="140" SelectionChanged="Filter_Changed"
+                          AutomationProperties.Name="Show only this kind of change" />
+            </StackPanel>
+            <StackPanel Margin="0,0,10,8">
+                <TextBlock Text="Person" Style="{StaticResource MutedText}" Margin="0,0,0,3" />
+                <ComboBox x:Name="PersonBox" Width="150" SelectionChanged="Person_Changed"
+                          AutomationProperties.Name="Show only changes made by this person" />
+            </StackPanel>
+            <StackPanel Margin="0,0,10,8">
+                <TextBlock Text="From" Style="{StaticResource MutedText}" Margin="0,0,0,3" />
+                <DatePicker x:Name="FromPicker" Width="140" SelectedDateChanged="Date_Changed"
+                            AutomationProperties.Name="Show changes from this day on"
+                            ToolTip="Leave empty to start from the first change" />
+            </StackPanel>
+            <StackPanel Margin="0,0,10,8">
+                <TextBlock Text="To" Style="{StaticResource MutedText}" Margin="0,0,0,3" />
+                <DatePicker x:Name="ToPicker" Width="140" SelectedDateChanged="Date_Changed"
+                            AutomationProperties.Name="Show changes up to this day"
+                            ToolTip="Leave empty to include everything up to today" />
+            </StackPanel>
+            <StackPanel Margin="0,0,10,8" VerticalAlignment="Bottom">
+                <Button x:Name="ClearButton" Content="Clear filters" Click="Clear_Click" />
+            </StackPanel>
+            <StackPanel Margin="4,0,10,8" VerticalAlignment="Bottom">
+                <CheckBox x:Name="TechCheck" Content="Technical view" VerticalAlignment="Center" Margin="0,0,0,6"
+                          Checked="Technical_Changed" Unchecked="Technical_Changed"
+                          ToolTip="Show every stored record in a table, with the raw field names and values" />
+            </StackPanel>
+            <StackPanel Margin="0,0,0,8" VerticalAlignment="Bottom">
+                <Button x:Name="ExportButton" Content="Export to Excel (.csv)" Click="Export_Click"
+                        ToolTip="Save what is listed below, with the filters applied, as a file Excel can open" />
+            </StackPanel>
+        </WrapPanel>
+
+        <TextBlock Grid.Row="2" x:Name="CountText" Style="{StaticResource MutedText}" TextWrapping="Wrap"
+                   Margin="0,0,0,10" />
 
         <!-- The readable timeline: one card for each action, grouped by day -->
-        <ScrollViewer Grid.Row="2" x:Name="CardScroll" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer Grid.Row="3" x:Name="CardScroll" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="CardPanel" Margin="0,0,12,0" />
         </ScrollViewer>
 
         <!-- Every stored record, as it was saved -->
-        <DataGrid Grid.Row="2" x:Name="HistoryGrid" AutoGenerateColumns="False" IsReadOnly="True"
+        <DataGrid Grid.Row="3" x:Name="HistoryGrid" AutoGenerateColumns="False" IsReadOnly="True"
                   CanUserAddRows="False" SelectionMode="Single" Visibility="Collapsed">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="When" Binding="{Binding When}" Width="130" />

@@ -13,8 +13,11 @@
             <TextBlock x:Name="SubtitleText" Style="{StaticResource MutedText}" Margin="0,4,0,0" />
         </StackPanel>
 
-        <ui:Button x:Name="ActionButton" Grid.Column="1" Appearance="Primary"
-                   VerticalAlignment="Top" Visibility="Collapsed"
-                   Click="ActionButton_Click" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+            <ui:Button x:Name="SecondaryButton" Margin="0,0,8,0" Visibility="Collapsed"
+                       Click="SecondaryButton_Click" />
+            <ui:Button x:Name="ActionButton" Appearance="Primary" Visibility="Collapsed"
+                       Click="ActionButton_Click" />
+        </StackPanel>
     </Grid>
 </UserControl>

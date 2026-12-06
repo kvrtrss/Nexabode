@@ -18,6 +18,9 @@ public class AppSettings
     public int ReminderLeadDays { get; set; } = 3;       // how many days ahead notifications warn about due dates
     public int IdleTimeoutMinutes { get; set; } = IdleRules.DefaultMinutes;   // signed out after this many minutes untouched; 0 = never
     public bool HideSecondOwnerTip { get; set; }          // the Owner chose "Not needed" for the second-Owner suggestion
+    public bool DesktopRemindersOn { get; set; }          // a daily Windows pop-up, even when Nexabode is closed
+    public string DesktopReminderTime { get; set; } = "09:00";   // 24-hour "HH:mm"
+    public string DesktopReminderLastShown { get; set; } = "";   // "yyyy-MM-dd" of the last pop-up, so a day gets one
     public List<string> ReadNoticeKeys { get; set; } = new();   // notifications marked as read (a changed situation gets a new key)
 
     // Raised whenever a default changes on purpose, so a settings file saved by an older version is brought along once.

@@ -128,6 +128,16 @@ public partial class PaymentsPage : Page
     // 'tenantId' and 'chargeId' are filled in when the window is opened from an unpaid charge.
     private void OpenRecordDialog(int? tenantId, int? chargeId)
     {
+        // Nobody to take a payment from: say so, instead of opening a window with an empty tenant list.
+        using (var look = AppDb.Create())
+        {
+            if (PaymentCandidates.TenantIdsWithBalance(look).Count == 0)
+            {
+                Say.Info(PaymentCandidates.NobodyOwes);
+                return;
+            }
+        }
+
         var dialog = new RecordPaymentDialog(tenantId, chargeId);
         if (Owner != null) dialog.Owner = Owner;
         if (dialog.ShowDialog() != true) return;
@@ -263,10 +273,7 @@ public partial class PaymentsPage : Page
         var ids = SelectedPayments.Where(r => r.IsArchived != archived).Select(r => r.Id).ToList();
         if (ids.Count == 0) return;
 
-        using var db = AppDb.Create();
-        foreach (var payment in db.Payments.Where(p => ids.Contains(p.Id)).ToList())
-            payment.IsArchived = archived;
-        db.SaveChanges();
+        ArchiveActions.Payments(ids, archived);   // saves the change and its history entry together
 
         LoadHistory();
     }

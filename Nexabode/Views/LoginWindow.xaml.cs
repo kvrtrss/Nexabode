@@ -15,6 +15,7 @@ public partial class LoginWindow : FluentWindow
     public LoginWindow()
     {
         InitializeComponent();
+        LogoImage.Source = BrandAssets.Logo();   // the light version of the logo on a dark window
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);   // fits small screens; the card scrolls if needed
 
         _lockTimer.Tick += (_, _) => UpdateLockCountdown();
@@ -142,6 +143,10 @@ public partial class LoginWindow : FluentWindow
         Session.Administrator = signedInName;
         Session.IsOwner = user.Role == AccountRoles.Owner;
         Session.UserId = user.Id;
+
+        // Written once the person is really in (not when a required new password was refused).
+        AuditService.RecordQuietly("Security", "Signed in", null, user.Role, $"Signed in as {user.Role}",
+                                   administrator: signedInName);
 
         // An Owner who has no recovery key yet is offered one now. "Not now" is fine: the Dashboard keeps a reminder.
         RecoveryCodeDialog.OfferIfMissing(this);

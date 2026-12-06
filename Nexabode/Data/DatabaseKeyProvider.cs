@@ -85,7 +85,7 @@ public static class DatabaseKeyProvider
 
     // ---------- helpers ----------
 
-    private static bool DatabaseExists() =>
+    public static bool DatabaseExists() =>
         File.Exists(DbPath) && new FileInfo(DbPath).Length > 0;
 
     // Writes the key file and its backup copy. The backup always matches the current key.

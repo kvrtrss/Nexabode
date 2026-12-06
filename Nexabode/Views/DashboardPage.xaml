@@ -18,7 +18,8 @@
 
             <StackPanel Grid.Row="0">
                 <controls:PageHeader x:Name="Header" Title="Dashboard"
-                         ActionText="Add tenant" ActionClick="AddTenant_Click" />
+                         ActionText="Add tenant" ActionClick="AddTenant_Click"
+                         SecondaryActionText="Record payment" SecondaryActionClick="RecordPayment_Click" />
 
                 <!-- One reminder for everything still to do. Colored as a warning while setup is unfinished. -->
                 <Border x:Name="SetupCard" Visibility="Collapsed" Margin="0,0,0,16" Padding="18,14"
@@ -118,21 +119,38 @@
                 </Border>
             </StackPanel>
 
-            <!-- Stat cards -->
-            <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,16">
-                <controls:StatCard x:Name="OccupancyCard" Label="Occupancy" Margin="0,0,12,0" />
-                <controls:StatCard x:Name="BedsCard" Label="Occupied beds" Margin="0,0,12,0" />
-                <controls:StatCard x:Name="CollectedCard" Label="Collected this month" Margin="0,0,12,0" />
-                <controls:StatCard x:Name="OutstandingCard" Label="Outstanding" />
-            </UniformGrid>
+            <!-- The three numbers that matter, in one quiet strip instead of four separate boxes. -->
+            <Grid Grid.Row="1" Margin="0,0,0,24">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <controls:QuietStat x:Name="OccupancyCard" Label="Occupancy" />
+                <controls:QuietStat x:Name="CollectedCard" Grid.Column="1" Label="Collected this month" />
+                <controls:QuietStat x:Name="OutstandingCard" Grid.Column="2" Label="Outstanding" />
+            </Grid>
 
-            <!-- Quick actions -->
-            <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,16">
-                <TextBlock Text="Quick actions" Style="{StaticResource MutedText}"
-                           VerticalAlignment="Center" Margin="0,0,12,0" />
-                <ui:Button Content="Record payment" Click="RecordPayment_Click" Margin="0,0,8,0" />
-                <ui:Button Content="Generate rent" Click="GenerateRent_Click" Margin="0,0,8,0" />
-                <ui:Button Content="Add utility bill" Click="AddUtility_Click" />
+            <!-- This month's progress: one slim card. Only what is still open is listed, as small clickable chips. -->
+            <StackPanel Grid.Row="2" Margin="0,0,0,24">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="ProgressTitle" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
+                        <Grid x:Name="ProgressTrack" Grid.Column="1" Height="4" Margin="16,0,16,0" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition x:Name="ProgressDoneColumn" Width="0*" />
+                                <ColumnDefinition x:Name="ProgressTodoColumn" Width="1*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.ColumnSpan="2" CornerRadius="2" Background="{DynamicResource NeutralSoftBrush}" />
+                            <Border Grid.Column="0" CornerRadius="2" Background="{DynamicResource AppPrimaryBrush}" />
+                        </Grid>
+                        <TextBlock x:Name="ProgressSummary" Grid.Column="2" Style="{StaticResource MutedText}" VerticalAlignment="Center" />
+                    </Grid>
+                    <WrapPanel x:Name="ProgressList" Margin="0,12,0,0" />
             </StackPanel>
 
             <!-- Calendar and activity -->
@@ -140,10 +158,10 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="20" />
-                    <ColumnDefinition Width="380" />
+                    <ColumnDefinition Width="340" />
                 </Grid.ColumnDefinitions>
 
-                <ui:Card Grid.Column="0" VerticalAlignment="Top">
+                <ui:Card Grid.Column="0" VerticalAlignment="Top" BorderThickness="0">
                     <StackPanel>
                         <Grid Margin="0,0,0,12">
                             <TextBlock x:Name="MonthTitle" Style="{StaticResource SectionTitle}"
@@ -167,19 +185,18 @@
 
                         <UniformGrid x:Name="DayGrid" Columns="7" />
 
-                        <!-- Legend -->
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,12">
-                            <Border Width="12" Height="4" CornerRadius="2" Background="{DynamicResource WarningBrush}" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,16">
+                            <Border Width="8" Height="8" CornerRadius="4" Background="{DynamicResource WarningBrush}" VerticalAlignment="Center" />
                             <TextBlock Text="Rent due" Style="{StaticResource MutedText}" Margin="6,0,16,0" />
-                            <Border Width="12" Height="4" CornerRadius="2" Background="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
+                            <Border Width="8" Height="8" CornerRadius="4" Background="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
                             <TextBlock Text="Payment" Style="{StaticResource MutedText}" Margin="6,0,16,0" />
-                            <Border Width="12" Height="4" CornerRadius="2" Background="{DynamicResource InfoBrush}" VerticalAlignment="Center" />
+                            <Border Width="8" Height="8" CornerRadius="4" Background="{DynamicResource InfoBrush}" VerticalAlignment="Center" />
                             <TextBlock Text="Utility" Style="{StaticResource MutedText}" Margin="6,0,16,0" />
-                            <Border Width="12" Height="4" CornerRadius="2" Background="{DynamicResource OccupiedBrush}" VerticalAlignment="Center" />
+                            <Border Width="8" Height="8" CornerRadius="4" Background="{DynamicResource OccupiedBrush}" VerticalAlignment="Center" />
                             <TextBlock Text="Move in / out" Style="{StaticResource MutedText}" Margin="6,0,0,0" />
                         </StackPanel>
 
-                        <Border BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                        <Border Padding="0,4,0,0">
                             <StackPanel>
                                 <TextBlock x:Name="DayDetailTitle" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
                                 <StackPanel x:Name="DayDetailList" />
@@ -188,7 +205,7 @@
                     </StackPanel>
                 </ui:Card>
 
-                <ui:Card Grid.Column="2" VerticalAlignment="Top">
+                <ui:Card Grid.Column="2" VerticalAlignment="Top" BorderThickness="0">
                     <StackPanel>
                         <TextBlock Text="Recent activity" Style="{StaticResource SectionTitle}"
                                    FontSize="18" Margin="0,0,0,12" />

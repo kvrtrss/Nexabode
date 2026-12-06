@@ -62,6 +62,9 @@
                            ToolTip="Void or restore a rent charge, or archive and unarchive settled rent.">
                     <ui:Button.ContextMenu>
                         <ContextMenu>
+                            <MenuItem x:Name="TimelineButton" Header="Charge timeline" Click="ChargeTimeline_Click" IsEnabled="False"
+                                      ToolTip="Follow the selected rent charge from the stay to payment and receipt." />
+                            <Separator />
                             <MenuItem x:Name="RestoreRentButton" Header="Restore charge" Click="RestoreRent_Click" IsEnabled="False"
                                       ToolTip="Bring back a voided rent charge, updated to the stay as it is now. Tick Show voided to see voided charges." />
                             <MenuItem x:Name="VoidRentButton" Header="Void charge" Click="VoidRent_Click" IsEnabled="False"

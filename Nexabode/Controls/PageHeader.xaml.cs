@@ -6,6 +6,7 @@ namespace Nexabode.Controls;
 public partial class PageHeader : UserControl
 {
     public event RoutedEventHandler? ActionClick;
+    public event RoutedEventHandler? SecondaryActionClick;
 
     public PageHeader() => InitializeComponent();
 
@@ -32,6 +33,17 @@ public partial class PageHeader : UserControl
         }
     }
 
+    // Optional second, quieter button placed to the left of the main one. Pages that do not set it are unchanged.
+    public string SecondaryActionText
+    {
+        get => SecondaryButton.Content?.ToString() ?? "";
+        set
+        {
+            SecondaryButton.Content = value;
+            SecondaryButton.Visibility = string.IsNullOrEmpty(value) ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
     // Used by the Ctrl+N shortcut: does what the main button does, if it is there and switched on.
     public bool TryInvokeAction()
     {
@@ -48,4 +60,5 @@ public partial class PageHeader : UserControl
     }
 
     private void ActionButton_Click(object sender, RoutedEventArgs e) => ActionClick?.Invoke(this, e);
+    private void SecondaryButton_Click(object sender, RoutedEventArgs e) => SecondaryActionClick?.Invoke(this, e);
 }

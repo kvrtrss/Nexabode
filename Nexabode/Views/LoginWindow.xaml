@@ -13,7 +13,7 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto" Background="Transparent" Margin="0,32,0,0">
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,16">
             <!-- Logo and name -->
-            <Image Source="pack://application:,,,/Assets/logo.png" Width="64" Height="64" HorizontalAlignment="Center"
+            <Image x:Name="LogoImage" Source="pack://application:,,,/Assets/logo.png" Width="64" Height="64" HorizontalAlignment="Center"
                    RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Nexabode logo" />
             <TextBlock Text="Nexabode" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Center"
                        Foreground="{DynamicResource AppTextBrush}" Margin="0,14,0,2" />

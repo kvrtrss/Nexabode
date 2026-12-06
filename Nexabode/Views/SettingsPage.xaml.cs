@@ -59,6 +59,7 @@ public partial class SettingsPage : Page
         LoadAppearance();
         LoadBilling();
         LoadSecurity();
+        LoadReminders();
         var rulesOn = DbInitializer.CountActiveSafetyRules(db);
         RulesText.Text = rulesOn == DbInitializer.SafetyRuleCount
             ? $"All {DbInitializer.SafetyRuleCount} data safety checks are on."
@@ -100,6 +101,72 @@ public partial class SettingsPage : Page
     {
         if (_loadingDueDay || RentDueDayCombo.SelectedItem is not int day) return;
         AppSettings.Update(s => s.RentDueDay = day);   // saved at once; the Rent Billing page reads it each time
+    }
+
+    // ---------- Windows reminders ----------
+
+    public sealed record ReminderTime(string Value, string Label);
+    private bool _loadingReminders;
+
+    private void LoadReminders()
+    {
+        _loadingReminders = true;
+        var settings = AppSettings.Load();
+        var times = Enumerable.Range(6, 13)   // 6:00 AM to 6:00 PM
+            .Select(h => new ReminderTime($"{h:00}:00",
+                new TimeOnly(h, 0).ToString("h:mm tt", System.Globalization.CultureInfo.CurrentCulture)))
+            .ToList();
+        ReminderTimeCombo.ItemsSource = times;
+
+        var wanted = DesktopReminderRules.NormalizeTime(settings.DesktopReminderTime);
+        ReminderTimeCombo.SelectedItem = times.FirstOrDefault(t => t.Value == wanted)
+                                         ?? times.First(t => t.Value == DesktopReminderRules.DefaultTime);
+        ReminderCheck.IsChecked = settings.DesktopRemindersOn;
+        ReminderTimeCombo.IsEnabled = settings.DesktopRemindersOn;
+        _loadingReminders = false;
+    }
+
+    private string SelectedReminderTime() =>
+        (ReminderTimeCombo.SelectedItem as ReminderTime)?.Value ?? DesktopReminderRules.DefaultTime;
+
+    // Turns the morning check on or off in Windows Task Scheduler. The setting is only saved when Windows accepted it.
+    private void Reminders_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingReminders) return;
+        var on = ReminderCheck.IsChecked == true;
+        var time = SelectedReminderTime();
+
+        var (ok, message) = on ? DesktopReminderTask.Enable(time) : DesktopReminderTask.Disable();
+        if (!ok)
+        {
+            _loadingReminders = true;
+            ReminderCheck.IsChecked = !on;   // back to what Windows really has
+            _loadingReminders = false;
+            Say.Error("Windows would not " + (on ? "set up" : "remove") + " the morning pop-up." +
+                      (string.IsNullOrWhiteSpace(message) ? "" : "\n\nDetails: " + message), Owner);
+            return;
+        }
+
+        AppSettings.Update(s => { s.DesktopRemindersOn = on; s.DesktopReminderTime = time; });
+        ReminderTimeCombo.IsEnabled = on;
+    }
+
+    private void ReminderTime_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingReminders || ReminderTimeCombo.SelectedItem is not ReminderTime choice) return;
+
+        if (ReminderCheck.IsChecked == true)
+        {
+            var (ok, message) = DesktopReminderTask.Enable(choice.Value);
+            if (!ok)
+            {
+                Say.Error("Windows would not change the time of the morning pop-up." +
+                          (string.IsNullOrWhiteSpace(message) ? "" : "\n\nDetails: " + message), Owner);
+                LoadReminders();   // shows the time Windows still has
+                return;
+            }
+        }
+        AppSettings.Update(s => s.DesktopReminderTime = choice.Value);
     }
 
     public sealed record IdleChoice(int Minutes, string Label);
@@ -461,6 +528,10 @@ public partial class SettingsPage : Page
         {
             Mouse.OverrideCursor = null;
         }
+
+        // Written into the restored data (the data that was replaced keeps its own history in the safety copy).
+        AuditService.RecordQuietly("Backup", "Restored", null, Path.GetFileName(open.FileName),
+            "Data replaced by this backup. The previous data was saved as " + Path.GetFileName(safety));
 
         Say.Info("The backup was restored.\n\n" +
             "Nexabode will now close. Open it again and sign in with the password that was in use when the backup was created.\n\n" +

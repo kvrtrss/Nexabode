@@ -14,6 +14,21 @@ public static class IdleRules
 
     public static string Label(int minutes) => minutes <= 0 ? "Never (not recommended)" : $"After {minutes} minutes of no activity";
 
+    // ---------- The PC's date or time was changed ----------
+    // Dates drive everything here (what is overdue, which month is open, receipts, the sign-in lock), so when the date or
+    // time of the computer is changed while someone is signed in, the session ends and they sign in again.
+    //
+    // It is found by comparing two clocks: the PC's date and time, and the computer's own timer, which counts real elapsed
+    // time and cannot be set. Each second they pass the same amount of time. When they disagree by more than the
+    // tolerance, the date or time was changed (or the computer slept, which is also a safe moment to sign in again).
+    public const int ClockJumpToleranceSeconds = 60;
+
+    public const string ClockChangedMessage =
+        "The date or time on this computer was changed, so you were signed out for safety. Sign in again to continue.";
+
+    public static bool ClockChanged(TimeSpan clockElapsed, TimeSpan realElapsed) =>
+        Math.Abs((clockElapsed - realElapsed).TotalSeconds) > ClockJumpToleranceSeconds;
+
     // True once the app has been untouched for the whole time. 0 minutes means the feature is off.
     public static bool IsExpired(TimeSpan idle, int minutes) => minutes > 0 && idle >= TimeSpan.FromMinutes(minutes);
 

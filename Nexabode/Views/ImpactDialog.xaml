@@ -5,6 +5,7 @@
         Width="620" SizeToContent="Height" MaxHeight="720" MinWidth="520" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{DynamicResource AppSurfaceBrush}"
+        Foreground="{DynamicResource AppTextBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI">
     <Grid>
         <Grid.RowDefinitions>

@@ -5,6 +5,10 @@ namespace Nexabode.Services;
 // How the bed lists in the Move in and Edit stay windows are ordered. Pure logic, no screen code.
 public static class BedListRules
 {
+    // The beds somebody is in now, or has booked for a later date. They are not offered for a new move-in at all.
+    public static List<int> TakenBedIds(Nexabode.Data.AppDbContext db, DateOnly today) =>
+        db.Occupancies.CurrentOrUpcoming(today).Select(o => o.BedId).Distinct().ToList();
+
     // Floor first (basement, ground, 1, 2, ... then no floor last), then room, then bed.
     // Room and bed names are compared the way a person reads them, so "Room 2" comes before "Room 10".
     // The beds must have their Room loaded.

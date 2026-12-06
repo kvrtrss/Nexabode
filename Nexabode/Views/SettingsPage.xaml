@@ -47,14 +47,30 @@
 
                         <ui:Card Margin="0,0,0,16">
                             <StackPanel>
+                                <TextBlock Text="Windows reminders" Style="{StaticResource SectionTitle}" Margin="0,0,0,10" />
+                                <CheckBox x:Name="ReminderCheck" Content="Show a pop-up on Windows every morning"
+                                          Checked="Reminders_Changed" Unchecked="Reminders_Changed"
+                                          AutomationProperties.Name="Show a Windows pop-up every morning" />
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <TextBlock Text="At" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <ComboBox x:Name="ReminderTimeCombo" Width="120" DisplayMemberPath="Label"
+                                              SelectionChanged="ReminderTime_Changed"
+                                              AutomationProperties.Name="Time of the morning pop-up" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                           Text="Works even when Nexabode is closed, as long as you are signed in to Windows. It mentions payments due today, overdue payments, move-ins and move-outs, and your own reminders. Days with nothing to report show nothing." />
+                            </StackPanel>
+                        </ui:Card>
+
+                        <ui:Card Margin="0,0,0,16">
+                            <StackPanel>
                                 <TextBlock Text="Security" Style="{StaticResource SectionTitle}" Margin="0,0,0,10" />
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="Sign out automatically" VerticalAlignment="Center" Margin="0,0,10,0" />
                                     <ComboBox x:Name="IdleCombo" Width="260" DisplayMemberPath="Label" SelectionChanged="Idle_Changed"
-                                              AutomationProperties.Name="Sign out automatically when Nexabode is not used" />
+                                              AutomationProperties.Name="Sign out automatically when Nexabode is not used"
+                                              ToolTip="Signs out after this long without a click or key press. A warning shows for the last 30 seconds." />
                                 </StackPanel>
-                                <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,8,0,0"
-                                           Text="If nobody clicks or types in Nexabode for this long, it signs out and returns to the sign-in screen, so records are not left open on an unattended computer. A warning shows for the last 30 seconds. Anything half-entered in an open window is lost." />
                             </StackPanel>
                         </ui:Card>
                     </StackPanel>

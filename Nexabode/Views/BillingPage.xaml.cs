@@ -183,7 +183,7 @@ public partial class BillingPage : Page
         InitializeComponent();
 
         // Right-click on a row offers the same actions as the buttons.
-        GridMenu.Attach(ChargeGrid, AccountButton, EditButton, RestoreButton, VoidButton, ArchiveButton, UnarchiveButton);
+        GridMenu.Attach(ChargeGrid, AccountButton, TimelineButton, EditButton, RestoreButton, VoidButton, ArchiveButton, UnarchiveButton);
         Loaded += (_, _) => Setup();
     }
 
@@ -229,6 +229,12 @@ public partial class BillingPage : Page
     {
         var tenants = SelectedCharges.Select(c => c.TenantId).Distinct().ToList();
         if (tenants.Count == 1) OpenAccount(tenants[0]);
+    }
+
+    // "Charge timeline": the whole life of the selected charge, from the stay to how it ended.
+    private void ChargeTimeline_Click(object sender, RoutedEventArgs e)
+    {
+        if (Selected is { } row) TenantTimelineWindow.ShowForCharge(Window.GetWindow(this), row.Id);
     }
 
     // Only a double-click on a charge (not on a heading or the empty area) opens the account.
@@ -306,10 +312,7 @@ public partial class BillingPage : Page
     {
         if (ids.Count == 0) return;
 
-        using var db = AppDb.Create();
-        foreach (var charge in db.Charges.IgnoreQueryFilters().Where(c => ids.Contains(c.Id)).ToList())
-            charge.IsArchived = archived;
-        db.SaveChanges();
+        ArchiveActions.Charges(ids, archived);   // saves the change and its history entry together
 
         LoadCharges();
     }
@@ -384,6 +387,7 @@ public partial class BillingPage : Page
         var row = Selected;
         // The account of the tenant the selected charges belong to (one tenant only).
         AccountButton.IsEnabled = SelectedCharges.Select(c => c.TenantId).Distinct().Count() == 1;
+        TimelineButton.IsEnabled = row != null;
         EditButton.IsEnabled = row is { IsVoided: false };
         VoidButton.IsEnabled = row is { IsVoided: false };
         RestoreButton.IsEnabled = row is { IsVoided: true };

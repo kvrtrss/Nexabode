@@ -90,8 +90,6 @@
                 <ui:Button x:Name="ViewButton" Content="View details" Appearance="Primary" IsEnabled="False"
                            Click="ViewDetails_Click" Margin="0,2,8,2"
                            ToolTip="Opens everything about the selected tenant. Double-click a row to open it too." />
-                <ui:Button x:Name="AccountToolbarButton" Content="Tenant account" IsEnabled="False" Click="ViewAccount_Click" Margin="0,2,8,2"
-                           ToolTip="Everything this tenant owes and has paid." />
                 <ui:Button x:Name="EditTenantButton" Content="Edit tenant" IsEnabled="False" Click="EditTenant_Click" Margin="0,2,8,2" />
                 <ui:Button x:Name="MoveInToolbarButton" Content="Move in" IsEnabled="False" Click="MoveIn_Click" Margin="0,2,8,2" />
                 <ui:Button x:Name="MoveOutToolbarButton" Content="Move out" IsEnabled="False" Click="MoveOut_Click" Margin="0,2,0,2" />

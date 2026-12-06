@@ -66,7 +66,7 @@ public partial class MainWindow : FluentWindow
         Closed += (_, _) => noticeTimer.Stop();
 
         // Signs out when nobody has used Nexabode for the time set in Settings.
-        var idleMonitor = new IdleMonitor(SignOutForInactivity);
+        var idleMonitor = new IdleMonitor(SignOutForInactivity, SignOutForClockChange);
         Closed += (_, _) => idleMonitor.Stop();
         Activated += (_, _) => RefreshNotifications(false);
 
@@ -249,6 +249,7 @@ public partial class MainWindow : FluentWindow
 
         NoticePopup.IsOpen = false;
         _loggingOut = true;
+        AuditService.RecordQuietly("Security", "Signed out", null, null, "Logged out");
 
         new LoginWindow().Show();   // show the login window first, then close this one so the app never has no window
         Close();
@@ -256,11 +257,20 @@ public partial class MainWindow : FluentWindow
 
     // Nobody touched Nexabode for the chosen time: close every open window and window-in-window (a half-filled form is lost, which
     // is the point on an unattended computer), then return to sign-in, telling the person why. No backup prompt, as with Log out.
-    private void SignOutForInactivity(int minutes)
+    private void SignOutForInactivity(int minutes) =>
+        SignOutWithMessage($"You were signed out after {minutes} minutes without activity. Sign in again to continue.",
+                           $"Signed out automatically after {minutes} minutes without activity");
+
+    // The date or time of the PC was changed while someone was signed in: the same sign-out, with its own message.
+    private void SignOutForClockChange() =>
+        SignOutWithMessage(IdleRules.ClockChangedMessage, "Signed out automatically because the date or time of this PC was changed");
+
+    private void SignOutWithMessage(string message, string historyReason)
     {
         if (_loggingOut) return;
         _loggingOut = true;
         NoticePopup.IsOpen = false;
+        AuditService.RecordQuietly("Security", "Signed out", null, null, historyReason);
 
         var username = Session.Administrator;
 
@@ -270,7 +280,7 @@ public partial class MainWindow : FluentWindow
         }
 
         var login = new LoginWindow();
-        login.Prefill(username, $"You were signed out after {minutes} minutes without activity. Sign in again to continue.");
+        login.Prefill(username, message);
         login.Show();   // show the login window first, then close this one so the app never has no window
         Close();
     }

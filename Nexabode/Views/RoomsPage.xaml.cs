@@ -611,10 +611,11 @@ public partial class RoomsPage : Page
         content.Children.Add(MakeStatusIcon(bed.Status, Res(tone + "Brush")));
         content.Children.Add(new TextBlock
         {
-            Text = (bed.HasOverlap ? "⚠ " + bed.Label : bed.Label) + (bed.IsArchived ? " (hidden)" : ""),
+            Text = bed.HasOverlap ? "⚠ " + bed.Label : bed.Label,
             FontSize = 13,
             FontWeight = FontWeights.SemiBold,
-            MaxWidth = 150,   // long bed names ("Single Bed A - R103") need room to show in full
+            FontStyle = bed.IsArchived ? FontStyles.Italic : FontStyles.Normal,   // a hidden bed (shown with Show hidden) is in italics
+            MaxWidth = 190,   // long bed names ("Bunk Bed Bottom - R201") need room to show in full
             TextTrimming = TextTrimming.CharacterEllipsis,
             Foreground = Res(tone + "Brush")
         });
@@ -779,11 +780,16 @@ public partial class RoomsPage : Page
         if (!ConfirmActionDialog.Ask(Owner, "Hide room", RoomStatusRules.HideRoomNote(room.Name, room.Beds.Count), "Hide room")) return;
         if (!Apply(db => RoomBedActions.HideRoom(db, room.Id))) return;
 
-        _roomId = null;
-        _bedId = null;
+        // The selection must stay: the buttons of the room window (which stays open when "Show hidden" is ticked) act on it.
+        // Clearing it here made every button in that window do nothing.
         var details = _details;
         Reload();
-        if (!ShowHidden) details?.Close();   // the room has left the list, so its window goes too
+        if (!ShowHidden)
+        {
+            details?.Close();   // the room has left the list, so its window goes too
+            _roomId = null;     // only now is nothing selected any more
+            _bedId = null;
+        }
     }
 
     internal void ShowRoom_Click(object sender, RoutedEventArgs e)

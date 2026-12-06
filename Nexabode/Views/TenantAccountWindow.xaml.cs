@@ -152,6 +152,15 @@ public partial class TenantAccountWindow : Window
 
     private void RecordPayment_Click(object sender, RoutedEventArgs e)
     {
+        using (var look = AppDb.Create())
+        {
+            if (!PaymentCandidates.TenantIdsWithBalance(look).Contains(_tenantId))
+            {
+                Say.Info(PaymentCandidates.NothingToPay(look.Tenants.Where(t => t.Id == _tenantId).Select(t => t.FullName).FirstOrDefault() ?? "This tenant"));
+                return;
+            }
+        }
+
         var dialog = new RecordPaymentDialog(_tenantId, null) { Owner = this };
         if (dialog.ShowDialog() != true) return;
 
