@@ -448,4 +448,5 @@ db.key
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
 
+# Release builds never go in the repository
 *.zip
