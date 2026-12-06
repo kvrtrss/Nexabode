@@ -105,31 +105,33 @@ public partial class SettingsPage : Page
 
     // ---------- Windows reminders ----------
 
-    public sealed record ReminderTime(string Value, string Label);
     private bool _loadingReminders;
 
     private void LoadReminders()
     {
         _loadingReminders = true;
         var settings = AppSettings.Load();
-        var times = Enumerable.Range(6, 13)   // 6:00 AM to 6:00 PM
-            .Select(h => new ReminderTime($"{h:00}:00",
-                new TimeOnly(h, 0).ToString("h:mm tt", System.Globalization.CultureInfo.CurrentCulture)))
-            .ToList();
-        ReminderTimeCombo.ItemsSource = times;
 
-        var wanted = DesktopReminderRules.NormalizeTime(settings.DesktopReminderTime);
-        ReminderTimeCombo.SelectedItem = times.FirstOrDefault(t => t.Value == wanted)
-                                         ?? times.First(t => t.Value == DesktopReminderRules.DefaultTime);
+        // Any time of the day, in 24-hour form: hours 00 to 23 and minutes 00 to 59.
+        if (ReminderHourCombo.ItemsSource == null)
+        {
+            ReminderHourCombo.ItemsSource = Enumerable.Range(0, 24).Select(h => h.ToString("00")).ToList();
+            ReminderMinuteCombo.ItemsSource = Enumerable.Range(0, 60).Select(m => m.ToString("00")).ToList();
+        }
+
+        var wanted = DesktopReminderRules.NormalizeTime(settings.DesktopReminderTime);   // always "HH:mm"
+        ReminderHourCombo.SelectedItem = wanted.Substring(0, 2);
+        ReminderMinuteCombo.SelectedItem = wanted.Substring(3, 2);
         ReminderCheck.IsChecked = settings.DesktopRemindersOn;
-        ReminderTimeCombo.IsEnabled = settings.DesktopRemindersOn;
+        ReminderHourCombo.IsEnabled = settings.DesktopRemindersOn;
+        ReminderMinuteCombo.IsEnabled = settings.DesktopRemindersOn;
         _loadingReminders = false;
     }
 
     private string SelectedReminderTime() =>
-        (ReminderTimeCombo.SelectedItem as ReminderTime)?.Value ?? DesktopReminderRules.DefaultTime;
+        DesktopReminderRules.Compose(ReminderHourCombo.SelectedItem as string, ReminderMinuteCombo.SelectedItem as string);
 
-    // Turns the morning check on or off in Windows Task Scheduler. The setting is only saved when Windows accepted it.
+    // Turns the daily check on or off in Windows Task Scheduler. The setting is only saved when Windows accepted it.
     private void Reminders_Changed(object sender, RoutedEventArgs e)
     {
         if (_loadingReminders) return;
@@ -142,31 +144,33 @@ public partial class SettingsPage : Page
             _loadingReminders = true;
             ReminderCheck.IsChecked = !on;   // back to what Windows really has
             _loadingReminders = false;
-            Say.Error("Windows would not " + (on ? "set up" : "remove") + " the morning pop-up." +
+            Say.Error("Windows would not " + (on ? "set up" : "remove") + " the daily pop-up." +
                       (string.IsNullOrWhiteSpace(message) ? "" : "\n\nDetails: " + message), Owner);
             return;
         }
 
         AppSettings.Update(s => { s.DesktopRemindersOn = on; s.DesktopReminderTime = time; });
-        ReminderTimeCombo.IsEnabled = on;
+        ReminderHourCombo.IsEnabled = on;
+        ReminderMinuteCombo.IsEnabled = on;
     }
 
     private void ReminderTime_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (_loadingReminders || ReminderTimeCombo.SelectedItem is not ReminderTime choice) return;
+        if (_loadingReminders || ReminderHourCombo.SelectedItem == null || ReminderMinuteCombo.SelectedItem == null) return;
+        var time = SelectedReminderTime();
 
         if (ReminderCheck.IsChecked == true)
         {
-            var (ok, message) = DesktopReminderTask.Enable(choice.Value);
+            var (ok, message) = DesktopReminderTask.Enable(time);
             if (!ok)
             {
-                Say.Error("Windows would not change the time of the morning pop-up." +
+                Say.Error("Windows would not change the time of the daily pop-up." +
                           (string.IsNullOrWhiteSpace(message) ? "" : "\n\nDetails: " + message), Owner);
                 LoadReminders();   // shows the time Windows still has
                 return;
             }
         }
-        AppSettings.Update(s => s.DesktopReminderTime = choice.Value);
+        AppSettings.Update(s => s.DesktopReminderTime = time);
     }
 
     public sealed record IdleChoice(int Minutes, string Label);

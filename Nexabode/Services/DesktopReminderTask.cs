@@ -7,7 +7,7 @@ using Nexabode.Data;
 
 namespace Nexabode.Services;
 
-// The Windows scheduled task that starts "Nexabode.exe --notify-check" every morning. That start shows the pop-up
+// The Windows scheduled task that starts "Nexabode.exe --notify-check" once a day, at the time chosen in Settings. That start shows the pop-up
 // and quits, with no window, so the reminder arrives even when Nexabode is closed. The task belongs to the person
 // signed in to Windows, needs no administrator rights, and runs a missed check when the computer is next available.
 public static class DesktopReminderTask
@@ -69,7 +69,7 @@ public static class DesktopReminderTask
         });
     }
 
-    // What went wrong in a morning check (nobody is watching it run), kept in the data folder.
+    // What went wrong in a daily check (nobody is watching it run), kept in the data folder.
     public static void LogFailure(Exception ex)
     {
         try

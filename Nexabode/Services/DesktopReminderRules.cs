@@ -45,5 +45,8 @@ public static class DesktopReminderRules
             ? t.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)
             : DefaultTime;
 
+    // Puts the two pickers together: "07" and "05" give "07:05". Anything that is not a real time gives the default.
+    public static string Compose(string? hour, string? minute) => NormalizeTime($"{hour}:{minute}");
+
     public const string DefaultTime = "09:00";
 }
