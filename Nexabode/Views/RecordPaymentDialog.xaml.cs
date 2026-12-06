@@ -33,11 +33,11 @@ public partial class RecordPaymentDialog : Window
         _wantedCharge = chargeId;
 
         PayDatePicker.SelectedDate = DateTime.Today;
-        MethodCombo.SelectedIndex = 0;
+        PayDatePicker.DisplayDateEnd = DateTime.Today;   // a payment can't be dated in the future, so the calendar doesn't offer those days
 
-        // The method box can be typed in, so watch its text (picking from the list changes it too).
-        MethodCombo.AddHandler(TextBoxBase.TextChangedEvent,
-                               new TextChangedEventHandler((_, _) => UpdateReferenceBox()));
+        MethodCombo.ItemsSource = PaymentMethods.ForRecording;
+        MethodCombo.SelectedIndex = 0;
+        MethodCombo.SelectionChanged += (_, _) => UpdateReferenceBox();
         UpdateReferenceBox();
 
         _ready = true;
@@ -48,6 +48,9 @@ public partial class RecordPaymentDialog : Window
     }
 
     private static string? Blank(string s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    // The method chosen in the list ("" if none).
+    private string MethodText => MethodCombo.SelectedItem as string ?? "";
 
     private int? SelectedTenantId => (TenantCombo.SelectedItem as PaymentsPage.TenantOption)?.Id;
 
@@ -64,7 +67,7 @@ public partial class RecordPaymentDialog : Window
     // A reference number comes from outside (GCash, a bank, a check). Cash has none, so the box is switched off.
     private void UpdateReferenceBox()
     {
-        var method = MethodCombo.Text?.Trim() ?? "";
+        var method = MethodText.Trim();
         var needsReference = method.Length > 0 && !method.Equals("Cash", StringComparison.OrdinalIgnoreCase)
                              && !DepositPaymentRules.IsDepositMethod(method);   // nothing outside to refer to for a deposit
 
@@ -73,7 +76,7 @@ public partial class RecordPaymentDialog : Window
         UpdateDepositState();
     }
 
-    private bool IsDeposit => DepositPaymentRules.IsDepositMethod(MethodCombo.Text);
+    private bool IsDeposit => DepositPaymentRules.IsDepositMethod(MethodText);
 
     // With the method Deposit, the tenant's deposit is looked up. With none, the payment cannot be recorded.
     private void UpdateDepositState()
@@ -450,7 +453,7 @@ public partial class RecordPaymentDialog : Window
                 PaymentDate = DateOnly.FromDateTime(payDate),
                 Amount = plan.Applied,        // what counts toward the charges
                 AmountReceived = fromDeposit ? null : amount,      // what the tenant handed over (nothing is handed over from a deposit)
-                Method = fromDeposit ? DepositPaymentRules.Method : Blank(MethodCombo.Text),
+                Method = fromDeposit ? DepositPaymentRules.Method : Blank(MethodText),
                 Source = fromDeposit ? DepositService.PaymentSource : null,   // marks it as paid from the deposit, so the deposit goes down
                 ReferenceNo = fromDeposit ? null : Blank(ReferenceBox.Text),
                 Remarks = fromDeposit ? Blank(RemarksBox.Text) ?? "Paid from deposit" : Blank(RemarksBox.Text),

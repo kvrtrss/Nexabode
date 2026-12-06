@@ -481,3 +481,19 @@ All notable changes to this project are listed here.
 
 ### For developers
 - No database change: the data version stays 4
+
+## [1.6.2] - Dates and lists are picked, not typed
+
+### Changed
+- **Every date box is picked from the calendar and can no longer be typed in.** This covers Move in and Edit stay, Generate rent, Edit rent, Add bill and Edit bill, Edit charge, Record payment and Edit payment, the deposit refund and apply windows, Add reminder, the reports and the Change history filters. Press anywhere on a date box (not only the small calendar button) to open the calendar, or press Space or F4 when the box is selected
+- **Move in has an "Ongoing stay (no move-out date)" box**, the same as Edit stay, instead of asking you to delete the date to leave it empty
+- **Payment method and utility type are drop-down lists only.** In Record payment the Method box, and in Add bill the Utility box, can no longer be typed in. Edit payment now has a Method list and Edit bill a Utility type list, instead of a text box. A payment or bill saved earlier with a method or kind that is not in the list keeps it as a choice, so opening Edit and saving never changes it by accident
+- The calendar greys out days after today where a date in the future is not allowed (Record payment, Edit payment, deposit refund and apply)
+- In the Change history, a single From or To day can be cleared by selecting it and pressing Delete
+
+### Fixed
+- A date box opens its calendar with a normal click (it opens when the button is released, like the calendar button). An early build opened it on press, so a quick click flashed the calendar open and shut
+
+### For developers
+- `DatePickerLock` (registered in `App.OnStartup`, like `GridInteraction`) makes every `DatePicker` read-only once, so a new date picker needs nothing extra. `PaymentMethods` and `UtilityTypes` hold the lists, and `FormDialog.Ask` has a new optional `latestDate`
+- New tests: `PickerChoicesTests`. No database change: the data version stays 4

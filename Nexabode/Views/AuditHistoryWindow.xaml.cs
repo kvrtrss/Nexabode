@@ -47,6 +47,8 @@ public partial class AuditHistoryWindow : Window
     private AuditHistoryWindow(int? tenantId, string? tenantName)
     {
         InitializeComponent();
+        DatePickerLock.SetAllowClear(FromPicker, true);   // an empty From or To day means no limit, so each can be cleared on its own
+        DatePickerLock.SetAllowClear(ToPicker, true);
         Title = tenantName == null ? "Change history" : $"Change history: {tenantName}";
         TitleText.Text = Title;
         _tenantId = tenantId;

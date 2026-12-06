@@ -12,7 +12,7 @@ public partial class FormDialog : Window
     private string[]? _result;
 
     private FormDialog(string title, string okText, (string Label, string Value)[] fields,
-                       Func<string[], string?>? validate, string? note, string[]?[]? choices, bool[]? dates)
+                       Func<string[], string?>? validate, string? note, string[]?[]? choices, bool[]? dates, DateTime? latestDate)
     {
         InitializeComponent();
         _validate = validate;
@@ -48,7 +48,7 @@ public partial class FormDialog : Window
             var options = choices != null && i < choices.Length ? choices[i] : null;
             if (options is { Length: > 0 })
             {
-                // A fixed list of choices: pick one instead of typing it.
+                // A fixed list of choices: pick one, it can't be typed.
                 var combo = new ComboBox
                 {
                     ItemsSource = options,
@@ -64,7 +64,7 @@ public partial class FormDialog : Window
             }
             else if (dates != null && i < dates.Length && dates[i])
             {
-                // A date: pick it from the calendar (or type it). The value is handed back as "yyyy-MM-dd",
+                // A date: pick it from the calendar (the box can't be typed in). The value is handed back as "yyyy-MM-dd",
                 // or "" when the date box is empty, so the checks of each form work as before.
                 var picker = new DatePicker
                 {
@@ -73,6 +73,7 @@ public partial class FormDialog : Window
                     Margin = new Thickness(0, 0, 0, 12),
                     HorizontalAlignment = HorizontalAlignment.Stretch
                 };
+                if (latestDate != null) picker.DisplayDateEnd = latestDate;   // later days are greyed out in the calendar
                 System.Windows.Automation.AutomationProperties.SetName(picker, label);
                 if (required) System.Windows.Automation.AutomationProperties.SetIsRequiredForForm(picker, true);
                 _inputs.Add((picker, () => picker.SelectedDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? ""));
@@ -104,12 +105,13 @@ public partial class FormDialog : Window
     // 'choices' (optional) lines up with 'fields': where an entry is a list, that field is a drop-down
     // of those options instead of a box to type in.
     // 'dates' (optional) also lines up with 'fields': where it is true, the field is a date picker with a calendar.
+    // 'latestDate' (optional) is the last day the calendar offers, for a form where a date in the future makes no sense.
     public static string[]? Ask(Window? owner, string title, string okText,
                                 (string Label, string Value)[] fields,
                                 Func<string[], string?>? validate = null, string? note = null,
-                                string[]?[]? choices = null, bool[]? dates = null)
+                                string[]?[]? choices = null, bool[]? dates = null, DateTime? latestDate = null)
     {
-        var dialog = new FormDialog(title, okText, fields, validate, note, choices, dates);
+        var dialog = new FormDialog(title, okText, fields, validate, note, choices, dates, latestDate);
         if (owner != null) dialog.Owner = owner;
         return dialog.ShowDialog() == true ? dialog._result : null;
     }

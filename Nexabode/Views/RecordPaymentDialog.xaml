@@ -82,14 +82,8 @@
                 <!-- How and when -->
                 <StackPanel Grid.Column="2">
                     <TextBlock Text="Method" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-                    <ComboBox x:Name="MethodCombo" IsEditable="True" Margin="0,0,0,12"
-                              AutomationProperties.Name="Payment method">
-                        <ComboBoxItem Content="Cash" />
-                        <ComboBoxItem Content="GCash" />
-                        <ComboBoxItem Content="Bank transfer" />
-                        <ComboBoxItem Content="Deposit" />
-                        <ComboBoxItem Content="Other" />
-                    </ComboBox>
+                    <!-- A list to pick from (PaymentMethods.ForRecording), not a box to type in. -->
+                    <ComboBox x:Name="MethodCombo" Margin="0,0,0,12" AutomationProperties.Name="Payment method" />
 
                     <!-- Shown only when the method is Deposit: how much deposit the tenant holds. -->
                     <TextBlock x:Name="DepositNote" Visibility="Collapsed" FontWeight="SemiBold" Margin="0,-6,0,12" />

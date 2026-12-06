@@ -384,6 +384,7 @@ public partial class UtilityBillsPage : Page
                 return duplicate ? "Another bill with the same utility, month and room already exists. Change the utility type." : null;
             },
             note: $"Applies to: {row.Scope}. To change what the bill applies to or the days it covers, delete it and add it again.",
+            choices: new string[]?[] { UtilityTypes.ForEditing(row.UtilityType), null, null },   // the kind of bill is picked, not typed
             dates: new[] { false, false, true });
         if (v == null) return;
 
