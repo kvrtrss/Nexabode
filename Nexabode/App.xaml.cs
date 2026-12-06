@@ -139,6 +139,7 @@ public partial class App : Application
         WindowFit.Register();          // dialogs never run off a small screen
         GridColumnFix.Register();      // tables keep their column widths correct after a theme change or resize
         GridInteraction.Register();    // dragging over rows does not select them; details open for one selected row only
+        DatePickerLock.Register();     // dates are picked from the calendar, never typed
 
         if (warnings.Count > 0)
             MessageBox.Show(

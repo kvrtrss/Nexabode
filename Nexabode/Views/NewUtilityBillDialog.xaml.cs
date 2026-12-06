@@ -28,6 +28,7 @@ public partial class NewUtilityBillDialog : Window
             ScopeCombo.ItemsSource = scopes;
             ScopeCombo.SelectedIndex = 0;
         }
+        UtilityTypeBox.ItemsSource = UtilityTypes.Standard;
         UtilityTypeBox.SelectedIndex = 0;
         BillDuePicker.SelectedDate = monthStart.AddDays(19).ToDateTime(TimeOnly.MinValue);   // the 20th
 
@@ -41,10 +42,10 @@ public partial class NewUtilityBillDialog : Window
     {
         var start = _start;
 
-        var type = UtilityTypeBox.Text.Trim();
+        var type = (UtilityTypeBox.SelectedItem as string ?? "").Trim();
         if (type == "")
         {
-            Say.Info("Enter the utility type, for example Electricity.");
+            Say.Info("Choose the utility type, for example Electricity.");
             return;
         }
         if (!TryMoney(BillAmountBox.Text, out var total) || total <= 0)

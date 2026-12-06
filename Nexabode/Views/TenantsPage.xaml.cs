@@ -572,7 +572,7 @@ public partial class TenantsPage : Page
             ("Refund date", today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
             ("Note", "")
             },
-            Validate, note, dates: new[] { false, true, false });
+            Validate, note, dates: new[] { false, true, false }, latestDate: DateTime.Today);
         if (v == null) return;
 
         TryMoney(v[0], out var refundAmount);
@@ -778,7 +778,7 @@ public partial class TenantsPage : Page
             ("Date", today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
             ("Note", "")
             },
-            Validate, note, dates: new[] { false, true, false });
+            Validate, note, dates: new[] { false, true, false }, latestDate: DateTime.Today);
         if (v == null) return;
 
         TryMoney(v[0], out var applyAmount);

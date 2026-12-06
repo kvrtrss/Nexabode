@@ -387,15 +387,18 @@ public partial class PaymentsPage : Page
                 return null;
             },
             note: $"Receipt no. {row.ReceiptNo}. Amount: {Fmt.Peso(row.Amount)}. The amount cannot be edited. If it is wrong, void this payment and record a new one.",
-            dates: new[] { true, false, false, false });
+            choices: new string[]?[] { null, PaymentMethods.ForEditing(row.Method, row.FromDeposit), null, null },   // the method is picked, not typed
+            dates: new[] { true, false, false, false },
+            latestDate: DateTime.Today);
         if (v == null) return;
 
         DateOnly.TryParse(v[0].Trim(), CultureInfo.CurrentCulture, DateTimeStyles.None, out var newDate);
+        var newMethod = PaymentMethods.FromChoice(v[1]);
 
         // A short review of what changes. If nothing did, there is nothing to save.
         var reviewList = ConfirmWording.Changes(
             ("Payment date", Fmt.Date(row.Date), Fmt.Date(newDate)),
-            ("Method", row.Method, v[1]),
+            ("Method", row.Method, newMethod),
             ("Reference no.", row.Reference, v[2]),
             ("Remarks", row.Remarks, v[3]));
         if (reviewList.Count == 0) return;
@@ -412,12 +415,12 @@ public partial class PaymentsPage : Page
         }
         LogPayment("Payment date", payment.PaymentDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                    newDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-        LogPayment("Method", payment.Method, Blank(v[1]));
+        LogPayment("Method", payment.Method, Blank(newMethod));
         LogPayment("Reference no.", payment.ReferenceNo, Blank(v[2]));
         LogPayment("Remarks", payment.Remarks, Blank(v[3]));
 
         payment.PaymentDate = newDate;
-        payment.Method = Blank(v[1]);
+        payment.Method = Blank(newMethod);
         payment.ReferenceNo = Blank(v[2]);
         payment.Remarks = Blank(v[3]);
         db.SaveChanges();

@@ -24,12 +24,8 @@
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="0,0,14,0">
                 <controls:FieldLabel Label="Utility" Required="True" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-                <ComboBox x:Name="UtilityTypeBox" AutomationProperties.IsRequiredForForm="True" IsEditable="True" Margin="0,0,0,12" AutomationProperties.Name="Utility">
-                    <ComboBoxItem Content="Electricity" />
-                    <ComboBoxItem Content="Water" />
-                    <ComboBoxItem Content="Internet" />
-                    <ComboBoxItem Content="Other" />
-                </ComboBox>
+                <!-- A list to pick from (UtilityTypes.Standard), not a box to type in. -->
+                <ComboBox x:Name="UtilityTypeBox" AutomationProperties.IsRequiredForForm="True" Margin="0,0,0,12" AutomationProperties.Name="Utility" />
 
                 <controls:FieldLabel Label="Total bill amount" Required="True" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
                 <ui:TextBox x:Name="BillAmountBox" AutomationProperties.IsRequiredForForm="True" PlaceholderText="₱" Margin="0,0,0,12"

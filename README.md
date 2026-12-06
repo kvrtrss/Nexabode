@@ -40,7 +40,7 @@ Nexabode is a free, open-source Windows desktop application developed as an **ac
 It is designed for local use. Data is stored on your computer in an encrypted database, with no online account required. Review the [security notes](#security-notes) and [disclaimer](#disclaimer) before storing real tenant or financial information.
 
 <p align="center">
-  <img src="docs/specs.svg" width="50%" alt="Nexabode specs: version 1.6.1, Windows 10 and 11, .NET 10, SQLCipher 4, MIT license">
+  <img src="docs/specs.svg" width="50%" alt="Nexabode specs: version 1.6.2, Windows 10 and 11, .NET 10, SQLCipher 4, MIT license">
 </p>
 
 ## Screenshots
@@ -208,10 +208,10 @@ Open PowerShell in the folder containing the downloaded file and run:
 Get-FileHash .\Nexabode-x.y.z-win-x64.zip -Algorithm SHA256
 ```
 
-**Example:** for `Nexabode-1.6.1-win-x64.zip`, run:
+**Example:** for `Nexabode-1.6.2-win-x64.zip`, run:
 
 ```powershell
-Get-FileHash .\Nexabode-1.6.1-win-x64.zip -Algorithm SHA256
+Get-FileHash .\Nexabode-1.6.2-win-x64.zip -Algorithm SHA256
 ```
 
 Compare the resulting hash with the SHA-256 value published for that exact release asset. A matching hash verifies that the file matches the published checksum; it does not independently prove that the software is free from vulnerabilities.

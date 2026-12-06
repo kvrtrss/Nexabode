@@ -85,6 +85,10 @@ public partial class StayDialog : Window
         ErrorText.Visibility = Visibility.Visible;
     }
 
+    // The move-out date is only used when the stay is not ongoing.
+    private void Ongoing_Click(object sender, RoutedEventArgs e) =>
+        NewMoveOutDate.IsEnabled = OngoingCheck.IsChecked != true;
+
     private void Ok_Click(object sender, RoutedEventArgs e)
     {
         if (_isMoveIn)
@@ -93,7 +97,15 @@ public partial class StayDialog : Window
             if (MoveInDate.SelectedDate is not DateTime date) { Fail("Choose the move-in date."); return; }
             if (!TryMoney(RentBox.Text, out var rent)) { Fail("Enter the monthly rent as a number."); return; }
             DateOnly? moveOut = null;
-            if (NewMoveOutDate.SelectedDate is DateTime outDate) moveOut = DateOnly.FromDateTime(outDate);
+            if (OngoingCheck.IsChecked != true)
+            {
+                if (NewMoveOutDate.SelectedDate is not DateTime outDate)
+                {
+                    Fail("Choose the move-out date, or tick \"Ongoing stay\".");
+                    return;
+                }
+                moveOut = DateOnly.FromDateTime(outDate);
+            }
             if (!StayRules.IsValidRange(DateOnly.FromDateTime(date), moveOut))
             {
                 Fail("The move-out date cannot be before the move-in date.");
