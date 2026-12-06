@@ -26,7 +26,7 @@ public partial class App : Application
             }));
     }
 
-    // The morning check started by Windows Task Scheduler: no window, no sign-in, no change to any data. It looks
+    // The daily check started by Windows Task Scheduler: no window, no sign-in, no change to any data. It looks
     // for things worth a pop-up, shows one if there are any, and quits.
     private void RunNotifyCheck(bool force)
     {
@@ -147,7 +147,7 @@ public partial class App : Application
                 "\n\nNexabode can still be used as normal. Please report this on the project's GitHub page so that it can be investigated.",
                 "Nexabode", MessageBoxButton.OK, MessageBoxImage.Warning);
 
-        DesktopReminderTask.SyncInBackground();   // keeps the morning pop-up pointed at this copy of Nexabode
+        DesktopReminderTask.SyncInBackground();   // keeps the daily pop-up pointed at this copy of Nexabode
 
         // A brand-new install has no accounts yet, so the first Owner account is created before anything else.
         if (!AuthService.HasAnyAccount())

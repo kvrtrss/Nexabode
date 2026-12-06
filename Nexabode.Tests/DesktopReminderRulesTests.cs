@@ -92,4 +92,23 @@ public class DesktopReminderRulesTests
     [InlineData("18:00", "18:00")]
     public void TheTime_IsAlwaysValid(string? input, string expected) =>
         Assert.Equal(expected, DesktopReminderRules.NormalizeTime(input));
+
+    [Theory]
+    [InlineData("00:00", "00:00")]   // midnight is allowed
+    [InlineData("23:59", "23:59")]   // so is the last minute of the day
+    [InlineData("00:05", "00:05")]
+    [InlineData("24:00", "09:00")]   // not a real time
+    [InlineData("12:60", "09:00")]
+    public void AnyTimeOfTheDay_IsAccepted(string input, string expected) =>
+        Assert.Equal(expected, DesktopReminderRules.NormalizeTime(input));
+
+    [Theory]
+    [InlineData("00", "00", "00:00")]
+    [InlineData("07", "05", "07:05")]
+    [InlineData("23", "59", "23:59")]
+    [InlineData(null, null, "09:00")]
+    [InlineData("24", "00", "09:00")]
+    [InlineData("12", "60", "09:00")]
+    public void ThePickers_MakeOneTime(string? hour, string? minute, string expected) =>
+        Assert.Equal(expected, DesktopReminderRules.Compose(hour, minute));
 }
