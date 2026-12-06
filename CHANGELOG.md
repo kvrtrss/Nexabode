@@ -407,7 +407,11 @@ All notable changes to this project are listed here.
 - **Cancel this stay** (Owners only; reason and password) replaces Remove this stay: a stay entered by mistake is no longer deleted but kept in Stay history marked as Cancelled. It stops holding the bed and is not billed. It needs every charge voided and no deposit recorded on it. Cancel reservation works the same way
 - Automatic sign-out after a period without activity (5 minutes by default; 2 to 30 minutes or never, in Settings > General > Security), with a 30-second warning
 
+- **A new logo.** The Nexabode mark and the full NEXABODE lettering, both on a transparent background. They are used for the application icon (a multi-size icon), the sign-in and first-run windows, the README header and the GitHub preview image. Each also has a light version, used on dark windows and on GitHub's dark theme, because the navy would disappear there
+
 ### Changed
+- **Move in lists only free beds.** A bed that is occupied, or booked for a later date, is no longer offered (before, it was listed with a note). If there is no free bed, a short message says what to do
+- **Record payment lists only tenants who owe something.** A tenant with a zero balance is not listed, **Record payment** says so when nobody owes anything, and a tenant's account says so when that tenant has nothing to pay
 - "Credit" is now "Deposit" everywhere. Payments made from a deposit are converted once, on first start
 - Rent Billing shows Paid, Partial, Unpaid or Overdue with a balance, instead of "Generated"
 - The Payments form keeps the Record payment button in view, asks what is being paid first, and offers a one-click "Use the full amount" link
@@ -422,7 +426,16 @@ All notable changes to this project are listed here.
 - The change history and the Dashboard activity list word the new entries properly (voided, restored, hidden, deleted, maintenance)
 - The data version is now 4. The first start makes one safety copy, then upgrades. An older Nexabode cannot open data made by this version
 
+- **Phone numbers format themselves as you type**, in the standard Philippine form: `0917 555 0102` (mobile), `(02) 8123 4567` or `(032) 123 4567` (landline), or `+63 917 555 0102` with the country code. The spaces, brackets and the 0 in front are added, a number that starts with 63 becomes `+63`, digits that cannot start a Philippine number are not accepted, and typing stops at the right length, so a wrong number cannot be entered. The emergency contact is a name and a number (`Maria Santos, 0917 555 0102`) and is formatted the same way. Numbers saved before this version are left as they are until you change them. The Tenants search finds a number written in any form
+- **Deposit as a payment method.** Record payment now offers **Deposit**. It shows how much deposit the tenant holds, cannot be used when there is none, cannot be more than the deposit, and cannot give change. It is recorded like Apply deposit (the deposit goes down, and voiding the payment puts the money back)
+- **Signs out when the date or time of the PC is changed** while someone is signed in, whatever the inactivity setting is. It compares the PC clock with the computer's own timer every second, so a change of even a few minutes ends the session (a computer that slept may also sign out on waking)
+- On Rooms & Beds, a bed's chip is wide enough for the whole name (such as "Bunk Bed Bottom - R201"), and a hidden bed is shown in italics
+
 ### Fixed
+- In dark mode, the text on filled buttons (Add tenant, Add room, Add reminder, Record payment and every other main button) was black on the deep indigo. It is now white in both themes
+- After **Deactivate room**, then **Hide room**, every button in the Room details window stopped working until the page was closed and opened again (the page forgot which room was selected)
+- In dark mode, plain text in dialogs and pop-up windows (for example amounts in Record payment, and the "Still there?" sign-out warning) stayed black on the dark background. Every window now takes its text color from the theme
+- Colors that are set from code (the Dashboard calendar, room chips and similar) now change in place when the theme changes, so they no longer keep the old color until you leave the page
 - Tenants who moved in mid-month no longer show as overdue before they arrive
 - The tick box in the Generate rent list was cut off
 - The database key is written safely with a spare copy, and Nexabode no longer silently makes a new key if the file is missing
@@ -436,3 +449,26 @@ All notable changes to this project are listed here.
 ### For developers
 - The test project uses the real app (no list of copied source files) and includes database-backed tests for deposits, receipt numbers, sign-in, recovery and accounts. The app gets its database and clock through small seams (`AppDb`, `Clock`)
 - New tests for the void, restore, hide, maintenance and stay cancellation rules (`RecordActionRulesTests`, `RecordActionsTests`, `RoomStatusRulesTests`, `RoomBedActionsTests`, `StayCancelRulesTests`, `StayOverlapRulesTests`)
+
+## [1.6.0] - A calmer Dashboard, timelines, a fuller change history and Windows reminders
+
+### Added
+- **Windows pop-up reminders, even when Nexabode is closed.** Once a morning, Windows shows one pop-up listing overdue payments, payments due today, move-ins and move-outs today, and your own reminders that are due. Several tenants in one group become a count ("3 tenants have payments due today"), and a day with nothing to report shows nothing. Clicking the pop-up opens Nexabode. Turn it on in Settings > General > Windows reminders and pick a time (6:00 AM to 6:00 PM, default 9:00 AM). It uses a Windows scheduled task named "Nexabode daily reminders" that runs as you, needs no administrator rights, and changes no data. Tips, backup and setup notices never become pop-ups. Switch the reminder off before deleting Nexabode
+- **Month progress** on the Dashboard: one slim line ("December progress", a bar and "N of M done") with a chip for each step still open (rent generated, utility bills split, charges collected, nothing overdue, backup up to date). Nothing is ticked by hand; each step is worked out from your records, and clicking a chip opens the page that fixes it. When everything is done it folds into "December is all done"
+- **Tenant timeline** (Tenants, open a tenant, Timeline): everything that happened to a tenant, newest first and grouped by month. Moves, charges and payments are shown with their receipt numbers, where each payment went, and how many times a receipt was printed. Voided records stay in, drawn softer, and one drop-down narrows the list
+- **Charge timeline** (More, Charge timeline, or right-click a charge on Billing Charges or Rent Billing): the whole life of one charge, from the stay or utility bill it came from, through every change and payment, to how it ended (settled, still open or overdue, or voided with the reason)
+- **More events in the change history**: signed in, failed sign-in (it never records what was typed), signed out (including the inactivity and clock-change sign-outs), archived and unarchived (one entry for each action), reminders added, done or deleted, backup restored, recovery sheet printed, and history exported
+- **Change history filters and export**: filter by person and by From and To dates, and **Export to Excel (.csv)** saves exactly what is listed. The history now reads up to 5,000 records instead of 1,000
+
+### Changed
+- **A cleaner Dashboard.** The four summary boxes became one strip of three (Occupancy, Collected this month, Outstanding), because two of them repeated each other. The quick-action row is gone, and Record payment now sits next to Add tenant at the top. The calendar marks a busy day with colored dots, and the day list shows the first three entries with a "+N more" link. Recent activity shows five rows instead of seven
+- The tenant's **Change history** button was removed: the Timeline shows the same changes alongside their charges and payments, and Settings > View change history still has the full history
+- The **Tenant account** button was removed from the Tenants toolbar. The window is still opened from View details, the Payments page and the Billing Charges page
+- Windows Forms is now used for one thing only, the pop-up icon
+
+### Fixed
+- Archiving and reminders no longer push real activity out of the Dashboard's Recent activity, and sign-ins no longer count toward the newest records it reads
+
+### For developers
+- No database change: the data version stays 4, and every new history event fits the existing columns
+- New tests for month progress, the tenant and charge timelines, the change history query and export, and the desktop reminder wording (`MonthProgressTests`, `TenantTimelineTests`, `AuditLogTests`, `DesktopReminderRulesTests`)

@@ -42,4 +42,29 @@ public class IdleRulesTests
     [Fact]
     public void NoWarning_WhenTurnedOff() =>
         Assert.Null(IdleRules.WarningSecondsLeft(TimeSpan.FromMinutes(100), 0));
+
+    [Fact]
+    public void ClockChange_IsFoundWhenTheTwoClocksDisagree()
+    {
+        // Both clocks passed one second: nothing changed.
+        Assert.False(IdleRules.ClockChanged(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)));
+
+        // A little drift, or a UI that was busy for a moment: not a change.
+        Assert.False(IdleRules.ClockChanged(TimeSpan.FromSeconds(1.2), TimeSpan.FromSeconds(1)));
+        Assert.False(IdleRules.ClockChanged(TimeSpan.FromSeconds(45), TimeSpan.FromSeconds(1)));
+
+        // The date was moved two days forward (Dec 2 to Dec 4) while one second really passed.
+        Assert.True(IdleRules.ClockChanged(TimeSpan.FromDays(2) + TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)));
+
+        // The date was moved back.
+        Assert.True(IdleRules.ClockChanged(TimeSpan.FromDays(-2) + TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)));
+
+        // The time was moved an hour either way.
+        Assert.True(IdleRules.ClockChanged(TimeSpan.FromHours(1), TimeSpan.FromSeconds(1)));
+        Assert.True(IdleRules.ClockChanged(TimeSpan.FromHours(-1), TimeSpan.FromSeconds(1)));
+    }
+
+    [Fact]
+    public void ClockChangeMessage_TellsThePersonWhy() =>
+        Assert.Contains("date or time", IdleRules.ClockChangedMessage);
 }
