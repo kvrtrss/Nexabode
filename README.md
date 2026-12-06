@@ -1,5 +1,8 @@
 ﻿<div align="center">
-  <img src="docs/logo.png" width="96" alt="Nexabode logo">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.png">
+    <img src="docs/logo.png" width="360" alt="Nexabode logo">
+  </picture>
 </div>
 
 <div align="center">
@@ -37,7 +40,7 @@ Nexabode is a free, open-source Windows desktop application developed as an **ac
 It is designed for local use. Data is stored on your computer in an encrypted database, with no online account required. Review the [security notes](#security-notes) and [disclaimer](#disclaimer) before storing real tenant or financial information.
 
 <p align="center">
-  <img src="docs/specs.svg" width="50%" alt="Nexabode specs: version 1.5.0, Windows 10 and 11, .NET 10, SQLCipher 4, MIT license">
+  <img src="docs/specs.svg" width="50%" alt="Nexabode specs: version 1.6.0, Windows 10 and 11, .NET 10, SQLCipher 4, MIT license">
 </p>
 
 ## Screenshots
@@ -107,6 +110,7 @@ It is designed for local use. Data is stored on your computer in an encrypted da
 **Tenant management**
 
 - Add tenants and record move-ins and move-outs. See each tenant's bed, balance, status (Staying, Moving out on the last day, Moved out) and full stay history.
+- Contact numbers format themselves as you type, in the standard Philippine form (`0917 555 0102`, `(02) 8123 4567`, or `+63 917 555 0102`): the spaces and the 0 are added, `63` becomes `+63`, and only a valid number of the right length can be entered. The emergency contact is a name and a number.
 - Correct any stay (bed, dates, rent, deposit) with a recorded reason. Choosing another bed fills in that bed's price, which can still be changed.
 - Overlapping stays are blocked on new move-ins and flagged as warnings when history is corrected. An Owner can cancel a stay that was entered by mistake (**Cancel this stay**, also used by Cancel reservation). Nothing is ever deleted: the stay is kept in Stay history marked as Cancelled, it stops holding the bed and is no longer billed, and it needs every charge voided and no deposit recorded on it.
 - Keep a deposit for each tenant: apply it to unpaid charges (oldest first), refund what is left, correct it, or undo a refund.
@@ -115,11 +119,11 @@ It is designed for local use. Data is stored on your computer in an encrypted da
 **Billing and payments**
 
 - Generate monthly rent in a window that works like Record a payment: choose who (one tenant, or everyone not yet generated), then choose Whole month (the full monthly rent, the default) or Partial month (by the days stayed), and the due date. Select a "Not generated" row first and the window opens with that tenant already chosen. Rent is due on the day you set in Settings, but never before a tenant's move-in day.
-- Signs out by itself when nobody has used Nexabode for a while (5 minutes by default; choose 2 to 30 minutes, or never, in Settings > General > Security). A warning shows for the last 30 seconds
-- Record electricity, water and other utility bills, for a whole month or a custom period, and split them among tenants.
+- Signs out by itself when nobody has used Nexabode for a while (5 minutes by default; choose 2 to 30 minutes, or never, in Settings > General > Security). A warning shows for the last 30 seconds. It also signs out when the date or time of the computer is changed, because dates drive everything in the app
+- Record electricity, water and other utility bills, for the whole month, and split them among tenants.
 - Review, edit, void, restore and archive charges. Paid charges are never altered: differences become adjustment charges. Before a change is applied, Nexabode lists exactly which records it affects.
 - **Records of money are never deleted, only voided.** A charge, a utility bill or a payment can be voided (it stops counting but stays in the records) and restored later, from the **More** menu on Rent Billing, Utility Bills, Billing Charges and Payments. Each asks for a reason that is saved in the change history. Voiding a utility bill voids the shares charged from it; restoring a payment applies it to the tenant's oldest unpaid charges again.
-- Record payments in their own window and choose what they pay for (oldest charges first, one item, or one specific charge). A payment larger than the balance is accepted and the extra is shown as change to return. Edit, void or restore payments, and record money given back.
+- Record payments in their own window and choose what they pay for (oldest charges first, one item, or one specific charge). A payment larger than the balance is accepted and the extra is shown as change to return. A payment can also be made from the tenant's **deposit** (Method: Deposit), which needs enough deposit and gives no change. Edit, void or restore payments, and record money given back.
 - Every payment gets a numbered receipt automatically (like RCT-2026-00042: the year, then a running number that starts again each year). A number is never reused, even when a payment is voided or restored.
 - Print a receipt after a preview. A reprint is marked "DUPLICATE COPY", every printing is written to the change history, and a voided payment cannot be printed.
 - Right-click a row in the payment, charge, rent and utility tables for the actions that apply to it.
@@ -196,10 +200,10 @@ Open PowerShell in the folder containing the downloaded file and run:
 Get-FileHash .\Nexabode-x.y.z-win-x64.zip -Algorithm SHA256
 ```
 
-**Example:** for `Nexabode-1.5.0-win-x64.zip`, run:
+**Example:** for `Nexabode-1.6.0-win-x64.zip`, run:
 
 ```powershell
-Get-FileHash .\Nexabode-1.5.0-win-x64.zip -Algorithm SHA256
+Get-FileHash .\Nexabode-1.6.0-win-x64.zip -Algorithm SHA256
 ```
 
 Compare the resulting hash with the SHA-256 value published for that exact release asset. A matching hash verifies that the file matches the published checksum; it does not independently prove that the software is free from vulnerabilities.
