@@ -223,6 +223,19 @@
                                     <ui:Button Grid.Column="1" Content="Check stay records" Click="CheckStays_Click" Style="{StaticResource ToolbarButton}" />
                                 </Grid>
 
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                        <TextBlock Text="Billing records" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}" />
+                                        <TextBlock Text="Looks for utility bills that overlap, charges and payments with more money applied than they are, and splits that do not match their bill. It only reads your data."
+                                                   Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <ui:Button Grid.Column="1" Content="Check billing records" Click="CheckBilling_Click" Style="{StaticResource ToolbarButton}" />
+                                </Grid>
+
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />

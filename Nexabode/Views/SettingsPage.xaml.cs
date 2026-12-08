@@ -617,6 +617,22 @@ public partial class SettingsPage : Page
                         "\n\nTo correct a problem, open the tenant, select Edit this stay on one of the stays concerned, and correct its dates. " +
                         "A correction that reduces an overlap never needs an exception.");
     }
+    private void CheckBilling_Click(object sender, RoutedEventArgs e)
+    {
+        var problems = BillingChecks.ScanExisting();
+        if (problems.Count == 0)
+        {
+            Say.Info("No overlapping or inconsistent billing records were found.");
+            return;
+        }
+
+        var more = problems.Count > 15 ? $"\n\n...and {problems.Count - 15} more." : "";
+        Say.Info($"{Fmt.Count(problems.Count, "problem")} found. Nothing was changed.\n\n" +
+                        string.Join("\n\n", problems.Take(15)) + more +
+                        "\n\nTo correct a problem, open Utility Bills to change or undo a bill or its split, " +
+                        "or Billing Charges and Payments to correct a charge or payment. Nothing is changed until you do.");
+    }
+
     private void ViewHistory_Click(object sender, RoutedEventArgs e) =>
     AuditHistoryWindow.ShowFor(Owner);
 
