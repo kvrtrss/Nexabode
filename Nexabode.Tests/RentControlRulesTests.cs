@@ -94,17 +94,18 @@ public class RentControlRulesTests
     [Fact]
     public void TheAllowedMaximum_IsRoundedToTwoPlaces()
     {
-        // 1,234.50 + 1% = 1,246.845, which rounds to 1,246.85.
-        Assert.Null(Check(1234.50m, 1246.85m));
-        var check = Check(1234.50m, 1246.86m);
-        Assert.Equal(1246.85m, check!.AllowedMax);
+        // 1,234.50 + 1% = 1,246.845, exactly halfway, which rounds to the even centavo: 1,246.84.
+        Assert.Null(Check(1234.50m, 1246.84m));
+        var check = Check(1234.50m, 1246.85m);
+        Assert.Equal(1246.84m, check!.AllowedMax);
     }
 
     [Fact]
     public void TheNewRent_IsRoundedToTwoPlacesBeforeComparing()
     {
         Assert.Null(Check(8000m, 8080.004m));      // rounds to 8,080.00
-        Assert.NotNull(Check(8000m, 8080.005m));   // rounds to 8,080.01
+        Assert.Null(Check(8000m, 8080.005m));      // exactly halfway: rounds to the even centavo, 8,080.00
+        Assert.NotNull(Check(8000m, 8080.006m));   // rounds to 8,080.01
     }
 
     // ---------- Edited rent charges (Rent Billing, Billing Charges) ----------
@@ -193,7 +194,7 @@ public class RentControlRulesTests
 
     [Fact]
     public void TheDepositLimit_UsesTheRentRoundedToTwoPlaces() =>
-        Assert.Equal(2469.14m, RentControlRules.DepositLimit(1234.565m, 2));   // 1,234.57 x 2
+        Assert.Equal(2469.12m, RentControlRules.DepositLimit(1234.565m, 2));   // halfway rounds to even: 1,234.56 x 2
 
     // ---------- Settings checks ----------
 
