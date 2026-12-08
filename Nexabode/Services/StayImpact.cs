@@ -17,6 +17,7 @@ public sealed class StayImpactReport
     public List<RentPlanItem> RentPlan { get; } = new();
     public List<UtilityBillPlan> UtilityPlans { get; } = new();
     public bool HasPaidRecords { get; set; }
+    public bool RentChanged { get; set; }
 
     // Only billing-related effects make the preview appear. Bed changes alone do not.
     public bool HasBillingImpact => RentLines.Count > 0 || UtilityLines.Count > 0 || DepositLines.Count > 0;
@@ -29,6 +30,35 @@ public sealed class StayImpactReport
     private bool NeedsDecision =>
         RentPlan.Any(p => p.Action is RentAction.FlagOverpaid or RentAction.NeedsReview) ||
         UtilityPlans.Any(p => p.Items.Any(i => i.Action is ShareAction.FlagOverpaid or ShareAction.NeedsReview));
+
+    // Set when the change would leave paid money that no longer matches what is owed, or a charge that already has an
+    // adjustment. The app does not alter paid charges on its own, so the change is not allowed until the payment is
+    // voided (and any extra money returned). Null when the change can be made automatically.
+    public string? BlockedText()
+    {
+        var lines = new List<string>();
+
+        foreach (var p in RentPlan.Where(p => p.Action is RentAction.FlagOverpaid or RentAction.NeedsReview))
+        {
+            var month = p.Month.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+            lines.Add(p.Action == RentAction.FlagOverpaid
+                ? $"{month} rent: {Fmt.Peso(p.PaidTotal)} has been paid, but only {Fmt.Peso(p.NewAmount)} would be due."
+                : $"{month} rent: only {Fmt.Peso(p.NewAmount)} would be due instead of {Fmt.Peso(p.CurrentTotal)}, but the charge already has an earlier adjustment.");
+        }
+
+        foreach (var plan in UtilityPlans)
+            foreach (var i in plan.Items.Where(i => i.Action is ShareAction.FlagOverpaid or ShareAction.NeedsReview))
+                lines.Add(i.Action == ShareAction.FlagOverpaid
+                    ? $"{plan.Label}, {i.TenantName}: {Fmt.Peso(i.PaidTotal)} has been paid, but only {Fmt.Peso(i.NewAmount)} would be due."
+                    : $"{plan.Label}, {i.TenantName}: only {Fmt.Peso(i.NewAmount)} would be due instead of {Fmt.Peso(i.CurrentTotal)}, but the share already has an earlier adjustment.");
+
+        if (lines.Count == 0) return null;
+
+        return "This change cannot be saved yet, because it would leave a payment that is larger than what is now owed:\n\n" +
+               string.Join("\n", lines.Select(l => "- " + l)) +
+               "\n\nReturn the extra money to the tenant, then void that payment on the Payments page (enter the amount you gave back). " +
+               "After that, make this change again and the charge will be corrected automatically.";
+    }
 
     // What the plan does to the rent owed: more, less, or nothing. Items that need a decision change nothing.
     public decimal NetRentChange => RentPlan.Sum(p => p.Action switch
@@ -64,6 +94,9 @@ public sealed class StayImpactReport
         if (WillChangeBilling)
             sb.AppendLine(ImpactWording.Note + "If you save this change, the rent and utility corrections above are made " +
                           "automatically and recorded in the change history.");
+        if (RentChanged)
+            sb.AppendLine(ImpactWording.Note + "A new monthly rent applies to this month and later months. " +
+                          "Earlier months keep the rent they were billed at.");
         sb.Append(ImpactWording.Note + "Months with no rent charge yet, and deposits, are not changed automatically.");
         return sb.ToString();
     }
@@ -122,6 +155,11 @@ public static class StayImpact
             report.ChangeLines.Add("Move-out date: " +
                 (stay.MoveOutDate is DateOnly oldOut ? D(oldOut) : "none (ongoing)") + " \u2192 " +
                 (edit.MoveOut is DateOnly newOut ? D(newOut) : "none (ongoing)"));
+        if (edit.Rent != stay.AgreedRent)
+        {
+            report.ChangeLines.Add($"Monthly rent: {Fmt.Peso(stay.AgreedRent)} \u2192 {Fmt.Peso(edit.Rent)}");
+            report.RentChanged = true;
+        }
         if (edit.Deposit != stay.Deposit)
             report.ChangeLines.Add($"Deposit: {Fmt.Peso(stay.Deposit)} \u2192 {Fmt.Peso(edit.Deposit)}");
         if (report.ChangeLines.Count == 0)
@@ -166,7 +204,7 @@ public static class StayImpact
             var newDays = StayRules.DaysIn(newRange, month);
             if (newDays == 0) continue;
 
-            var expected = RentRecalculation.ExpectedRent(stay.AgreedRent, edit.MoveIn, edit.MoveOut,
+            var expected = RentRecalculation.ExpectedRent(edit.Rent, edit.MoveIn, edit.MoveOut,
                                                           otherRanges, month, fullRent);
             report.RentLines.Add(
                 $"{MonthLabel(month)}: no rent charge exists, and this month would now be covered " +

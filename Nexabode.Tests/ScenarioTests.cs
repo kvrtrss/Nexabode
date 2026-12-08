@@ -6,7 +6,7 @@ public class ScenarioTests
 {
     private static DateOnly D(int month, int day) => new(2026, month, day);
     private static StayRange S(DateOnly moveIn, DateOnly? moveOut, int id = 1) => new(id, moveIn, moveOut);
-    private static decimal Prorate(decimal rent, int days, int monthDays) => Math.Round(rent * days / monthDays, 2);
+    private static decimal Prorate(decimal rent, int days, int monthDays) => MoneyRounding.Round(rent * days / monthDays);
 
     [Fact]
     public void CorrectingAMoveOut_FreesTheBedForReuse_WithoutTouchingTheNextTenant()

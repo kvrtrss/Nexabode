@@ -24,4 +24,15 @@ public static class StayOverlapRules
             : "Two of this tenant's stays overlap. Use Edit this stay under Stay history to correct the dates, " +
               "or ask an Owner to cancel one that was entered by mistake.";
     }
+
+    // Move in: the question shown when the tenant already has a stay on some of the same days. 'described' is
+    // StayConflicts.Describe for those stays.
+    public static string MoveInWarning(string described) =>
+        "This move-in would give the tenant more than one stay record on the same days.\n\n" + described +
+        "\n\nIf the tenant moved out by mistake, select Back and use Edit this stay under Stay history to fix the move-out date instead. " +
+        "Move in anyway?";
+
+    // Shown in the move-in window when the warning was not accepted, so the window stays open for a correction.
+    public const string MoveInNotAccepted =
+        "Move-in not saved yet. Change the dates, or select Move in again and choose Move in anyway to keep both stays.";
 }

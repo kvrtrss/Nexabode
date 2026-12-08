@@ -19,23 +19,26 @@
             <controls:FieldLabel Label="Full name" Required="True" Style="{StaticResource MutedText}" Margin="0,10,0,4" />
             <ui:TextBox x:Name="NameBox" AutomationProperties.IsRequiredForForm="True" Margin="0,0,0,12" />
 
-            <TextBlock Text="Gender" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+            <TextBlock Text="Gender (optional)" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
             <ComboBox x:Name="GenderCombo" Margin="0,0,0,12" HorizontalAlignment="Stretch" />
 
-            <TextBlock Text="Contact number" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+            <TextBlock Text="Contact number (optional)" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
             <ui:TextBox x:Name="ContactBox" Margin="0,0,0,12" MaxLength="20"
                         PreviewTextInput="Contact_PreviewTextInput" TextChanged="ContactBox_TextChanged" />
 
-            <TextBlock Text="Emergency contact" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+            <TextBlock Text="Emergency contact (optional)" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
             <ui:TextBox x:Name="EmergencyBox" Margin="0,0,0,12" MaxLength="80"
                         PreviewTextInput="Emergency_PreviewTextInput" TextChanged="EmergencyBox_TextChanged" />
 
-            <TextBlock Text="School or work" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+            <TextBlock Text="School or work (optional)" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
             <ui:TextBox x:Name="SchoolBox" Margin="0,0,0,12" />
 
-            <TextBlock Text="Notes" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
+            <TextBlock Text="Notes (optional)" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
             <ui:TextBox x:Name="NotesBox" Margin="0,0,0,12" AcceptsReturn="True" TextWrapping="Wrap"
                         MinHeight="72" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" />
+
+            <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,8"
+                       Text="This information is used only to manage occupancy and billing. It stays on this computer." />
 
             <controls:InlineError x:Name="ErrorText" Visibility="Collapsed" Margin="0,0,0,8" />
 

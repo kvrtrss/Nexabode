@@ -45,6 +45,50 @@ public class ConfirmWordingTests
     }
 
     [Fact]
+    public void AStayEdit_ListsOnlyWhatChanged_NamedAsInTheEditStayWindow()
+    {
+        var changes = ConfirmWording.StayChanges(
+            "Room 101 / Bed 1", "Room 102 / Bed 2",
+            new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 5),
+            null, new DateOnly(2027, 1, 31),
+            2500m, 3000m,
+            5000m, 5000m);
+
+        Assert.Equal(3, changes.Count);
+        Assert.Equal("Bed: Room 101 / Bed 1 to Room 102 / Bed 2", changes[0]);
+        Assert.Equal("Move-out date: Ongoing to Jan 31, 2027", changes[1]);
+        Assert.Equal("Agreed monthly rent: \u20B12,500.00 to \u20B13,000.00", changes[2]);
+    }
+
+    [Fact]
+    public void AStayEdit_WithNothingDifferent_ListsNothing()
+    {
+        var changes = ConfirmWording.StayChanges(
+            "Room 101 / Bed 1", "Room 101 / Bed 1",
+            new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 5),
+            new DateOnly(2027, 1, 31), new DateOnly(2027, 1, 31),
+            2500m, 2500.00m,
+            0m, 0m);
+
+        Assert.Empty(changes);
+    }
+
+    [Fact]
+    public void AStayEdit_CanClearTheMoveOutDate_AndTheMessageNamesTheStay()
+    {
+        var changes = ConfirmWording.StayChanges(
+            "A / 1", "A / 1",
+            new DateOnly(2026, 11, 5), new DateOnly(2026, 11, 5),
+            new DateOnly(2027, 1, 31), null,
+            2500m, 2500m, 0m, 0m);
+        Assert.Equal("Move-out date: Jan 31, 2027 to Ongoing", Assert.Single(changes));
+
+        var text = ConfirmWording.EditStay("Joseph", changes);
+        Assert.StartsWith("Save these changes to Joseph's stay?", text);
+        Assert.Contains("- Move-out date: Jan 31, 2027 to Ongoing", text);
+    }
+
+    [Fact]
     public void TheRoomStatusMessages_SayWhatChanges()
     {
         Assert.Contains("Deactivate Room 101?", ConfirmWording.RoomStatus("Room 101", activate: false));

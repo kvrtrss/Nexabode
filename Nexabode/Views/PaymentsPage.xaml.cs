@@ -461,7 +461,7 @@ public partial class PaymentsPage : Page
                 {
                     if (!decimal.TryParse(vals[1], NumberStyles.Number, CultureInfo.CurrentCulture, out var given) || given < 0)
                         return "Enter the amount given back as a number (use 0 if no money was given back).";
-                    if (Math.Round(given, 2) > row.Amount)
+                    if (MoneyRounding.Round(given) > row.Amount)
                         return $"The amount given back cannot be more than the payment amount ({Fmt.Peso(row.Amount)}). Enter a smaller amount.";
                 }
                 return null;
@@ -471,7 +471,7 @@ public partial class PaymentsPage : Page
 
         decimal givenBack = 0;
         if (v.Length > 1 && decimal.TryParse(v[1], NumberStyles.Number, CultureInfo.CurrentCulture, out var typedBack))
-            givenBack = Math.Round(typedBack, 2);
+            givenBack = MoneyRounding.Round(typedBack);
 
         RunPaymentAction(db => PaymentActions.Void(db, row.Id, v[0].Trim(), givenBack));
     }

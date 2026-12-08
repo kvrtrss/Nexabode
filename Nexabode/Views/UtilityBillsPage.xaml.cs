@@ -394,7 +394,7 @@ public partial class UtilityBillsPage : Page
         // A short review of what changes. If nothing did, there is nothing to save.
         var reviewList = ConfirmWording.Changes(
             ("Utility type", row.UtilityType, v[0]),
-            ("Total bill", Fmt.Peso(row.Total), Fmt.Peso(Math.Round(newTotal, 2))),
+            ("Total bill", Fmt.Peso(row.Total), Fmt.Peso(MoneyRounding.Round(newTotal))),
             ("Due date", Fmt.Date(row.Due ?? DateOnly.FromDateTime(DateTime.Today)), Fmt.Date(newDue)));
         if (reviewList.Count == 0) return;
         if (!ConfirmActionDialog.Ask(Owner, "Edit bill",
@@ -408,10 +408,10 @@ public partial class UtilityBillsPage : Page
                 AuditService.Record(db, "UtilityBill", entity.Id, null, field, before, after, "Utility bill edited");
         }
         LogBill("Utility type", entity.UtilityType, v[0].Trim());
-        LogBill("Total bill", StayEditService.MoneyText(entity.TotalAmount), StayEditService.MoneyText(Math.Round(newTotal, 2)));
+        LogBill("Total bill", StayEditService.MoneyText(entity.TotalAmount), StayEditService.MoneyText(MoneyRounding.Round(newTotal)));
         LogBill("Due date", StayEditService.DateText(entity.DueDate), StayEditService.DateText(newDue));
         entity.UtilityType = v[0].Trim();
-        entity.TotalAmount = Math.Round(newTotal, 2);
+        entity.TotalAmount = MoneyRounding.Round(newTotal);
         entity.DueDate = newDue;   // the bill's period (PeriodStart / PeriodEnd) is left as it was
         db.SaveChanges();
 
@@ -452,7 +452,16 @@ public partial class UtilityBillsPage : Page
 
         int shares;
         using (var look = AppDb.Create())
+        {
             shares = UtilityBillActions.ShareCount(look, row.Id, voided: true);
+            var doubled = UtilityBillActions.RestoreOverlaps(look, row.Id);
+            if (doubled.Count > 0)
+            {
+                var again = ConfirmActionDialog.YesNo(UtilityOverlap.RestoreWarning(row.UtilityType, doubled),
+                    "Already billed", confirmText: "Restore anyway");
+                if (again != MessageBoxResult.Yes) return;
+            }
+        }
 
         var v = FormDialog.Ask(Owner, $"Restore bill: {row.UtilityType}", "Restore bill",
             new[] { ("Reason for restoring", "") },
@@ -524,6 +533,16 @@ public partial class UtilityBillsPage : Page
         {
             Say.Info("No tenants stayed there during this bill's period, so the bill cannot be split. Check the billing period and the tenants' stay dates.");
             return;
+        }
+
+        // Another bill of the same utility (for example a whole-house one) may already charge some of these tenants
+        // for the same days. Say so before the shares are made.
+        var doubled = UtilityOverlap.DoubleBilled(db, bill, period, stays.Select(s => s.TenantId).ToList());
+        if (doubled.Count > 0)
+        {
+            var again = ConfirmActionDialog.YesNo(UtilityOverlap.SplitWarning(bill.UtilityType, doubled),
+                "Already billed", confirmText: "Split anyway");
+            if (again != MessageBoxResult.Yes) return;
         }
 
         var shares = BillingRules.SplitEvenly(bill.TotalAmount, stays.Count);

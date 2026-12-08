@@ -19,4 +19,9 @@ public static class StayQueries
     // The days a stay holds its bed, for checking that two stays don't clash on the same bed.
     public static StayRange BedRange(this Occupancy o) =>
         new(o.Id, o.MoveInDate, StayRules.LastDayHoldingBed(o.MoveOutDate, o.MovedOutOn));
+
+    // All the days a stay is on record, move-in to move-out inclusive. This is what a tenant's own stays are compared on:
+    // a stay moved out today still covers today, even though its bed is free from today (see BedRange).
+    public static StayRange StayDays(this Occupancy o) =>
+        new(o.Id, o.MoveInDate, o.MoveOutDate);
 }

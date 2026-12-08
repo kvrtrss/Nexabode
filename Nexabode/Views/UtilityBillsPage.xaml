@@ -63,7 +63,7 @@
                         <MenuItem x:Name="RestoreBillButton" Header="Restore bill" Click="RestoreBill_Click" IsEnabled="False"
                                   ToolTip="Bring back a voided bill. Tick Show voided to see voided bills." />
                         <MenuItem x:Name="VoidBillButton" Header="Void bill" Click="VoidBill_Click" IsEnabled="False"
-                                  Foreground="{DynamicResource DangerBrush}"
+                                  Style="{StaticResource DangerMenuItem}"
                                   ToolTip="Cancel a bill (and the shares charged from it) that has no payments. It stays in the records and can be restored." />
                         <Separator />
                         <MenuItem x:Name="ArchiveButton" Header="Archive" Click="Archive_Click" IsEnabled="False" />

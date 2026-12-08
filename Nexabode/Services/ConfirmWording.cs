@@ -28,6 +28,26 @@ public static class ConfirmWording
     public static string EditBed(string room, string bed, IReadOnlyList<string> changes) =>
         Edit($"{room}, {bed}", changes);
 
+    public static string EditStay(string tenant, IReadOnlyList<string> changes) =>
+        Edit($"{tenant}'s stay", changes);
+
+    // The changes in a stay edit, one line each, named as in the Edit stay window. Dates read "Nov 5, 2026",
+    // and a stay with no move-out date reads "Ongoing". Only what really changed is listed.
+    public static List<string> StayChanges(
+        string oldBed, string newBed,
+        DateOnly oldMoveIn, DateOnly newMoveIn,
+        DateOnly? oldMoveOut, DateOnly? newMoveOut,
+        decimal oldRent, decimal newRent,
+        decimal oldDeposit, decimal newDeposit) =>
+        Changes(
+            ("Bed", oldBed, newBed),
+            ("Move-in date", Fmt.Date(oldMoveIn), Fmt.Date(newMoveIn)),
+            ("Move-out date", StayDate(oldMoveOut), StayDate(newMoveOut)),
+            ("Agreed monthly rent", Fmt.Peso(oldRent), Fmt.Peso(newRent)),
+            ("Deposit", Fmt.Peso(oldDeposit), Fmt.Peso(newDeposit)));
+
+    private static string StayDate(DateOnly? date) => date is DateOnly d ? Fmt.Date(d) : "Ongoing";
+
     // ---------- Statuses ----------
 
     public static string RoomStatus(string room, bool activate) => activate

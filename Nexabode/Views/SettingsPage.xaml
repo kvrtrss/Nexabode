@@ -47,6 +47,46 @@
 
                         <ui:Card Margin="0,0,0,16">
                             <StackPanel>
+                                <TextBlock Text="Rent control" Style="{StaticResource SectionTitle}" Margin="0,0,0,10" />
+                                <CheckBox x:Name="RentControlCheck" Content="Show rent control warnings"
+                                          AutomationProperties.Name="Show rent control warnings"
+                                          ToolTip="Warnings only. Nothing is ever blocked." />
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="260" />
+                                        <ColumnDefinition Width="110" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Text="Rent increase cap (percent)" VerticalAlignment="Center" Margin="0,0,0,8" />
+                                    <ui:TextBox Grid.Row="0" Grid.Column="1" x:Name="RentCapBox" Margin="0,0,0,8"
+                                                AutomationProperties.Name="Rent increase cap in percent" />
+                                    <TextBlock Grid.Row="1" Text="Warn when the monthly rent is up to (&#8369;)" VerticalAlignment="Center" Margin="0,0,0,8" />
+                                    <ui:TextBox Grid.Row="1" Grid.Column="1" x:Name="RentLimitBox" Margin="0,0,0,8"
+                                                AutomationProperties.Name="Monthly rent limit for warnings in pesos" />
+                                    <TextBlock Grid.Row="2" Text="Deposit limit (months of rent)" VerticalAlignment="Center" Margin="0,0,0,8" />
+                                    <ui:TextBox Grid.Row="2" Grid.Column="1" x:Name="DepositMonthsBox" Margin="0,0,0,8"
+                                                AutomationProperties.Name="Deposit limit in months of rent" />
+                                    <TextBlock Grid.Row="3" Text="These values were set for the year" VerticalAlignment="Center" />
+                                    <ui:TextBox Grid.Row="3" Grid.Column="1" x:Name="RatesYearBox"
+                                                AutomationProperties.Name="Year these rent control values were set for" />
+                                </Grid>
+                                <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                           Text="Set by government resolution and updated yearly. Check DHSUD / NHSB." />
+                                <TextBlock x:Name="RentControlStaffNote" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Text="Only an Owner can change these." Visibility="Collapsed" />
+                                <controls:InlineError x:Name="RentControlError" Visibility="Collapsed" Margin="0,8,0,0" />
+                                <ui:Button x:Name="RentControlSaveButton" Content="Save rent control settings" Appearance="Primary"
+                                           HorizontalAlignment="Left" Margin="0,10,0,0" Click="RentControlSave_Click" />
+                            </StackPanel>
+                        </ui:Card>
+
+                        <ui:Card Margin="0,0,0,16">
+                            <StackPanel>
                                 <TextBlock Text="Windows reminders" Style="{StaticResource SectionTitle}" Margin="0,0,0,10" />
                                 <CheckBox x:Name="ReminderCheck" Content="Show a daily pop-up on Windows"
                                           Checked="Reminders_Changed" Unchecked="Reminders_Changed"
@@ -215,6 +255,27 @@
                                 <TextBlock Text="Your data" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}" Margin="0,0,0,2" />
                                 <TextBlock Text="Stays on this computer and is encrypted. Stored in:" Style="{StaticResource MutedText}" TextWrapping="Wrap" />
                                 <TextBlock x:Name="DataPathText" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </ui:Card>
+
+                        <ui:Card Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Privacy notice" Style="{StaticResource SectionTitle}" Margin="0,0,0,10" />
+                                <TextBlock Text="What is kept" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}" Margin="0,0,0,2" />
+                                <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,10"
+                                           Text="Each tenant's name, contact number, emergency contact, school or work, any notes, and gender if you choose to enter it, together with their stays, rent and payments." />
+                                <TextBlock Text="Why" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}" Margin="0,0,0,2" />
+                                <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,10"
+                                           Text="Only to manage occupancy and billing." />
+                                <TextBlock Text="Where it is stored" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}" Margin="0,0,0,2" />
+                                <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,10"
+                                           Text="Only on this computer, in an encrypted database. Nexabode does not send tenant data anywhere." />
+                                <TextBlock Text="Who can see it" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}" Margin="0,0,0,2" />
+                                <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,10"
+                                           Text="The Owner and Staff accounts that sign in to Nexabode." />
+                                <TextBlock Text="The Owner's responsibility" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}" Margin="0,0,0,2" />
+                                <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap"
+                                           Text="Under the Data Privacy Act of 2012 (RA 10173), the Owner is responsible for telling tenants how their data is used and for keeping this computer secure, for example with a Windows password and safe backups." />
                             </StackPanel>
                         </ui:Card>
 

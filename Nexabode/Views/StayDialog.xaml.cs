@@ -21,6 +21,7 @@ public partial class StayDialog : Window
     private MoveInResult? _inResult;
     private DateOnly? _outResult;
     private DateOnly _min, _max;
+    private readonly AppSettings _rules = AppSettings.Load();   // for the rent control reminder under the rent
 
     private StayDialog(bool isMoveIn, string title, string okText, string? note)
     {
@@ -46,6 +47,19 @@ public partial class StayDialog : Window
             if (BedCombo.SelectedItem is BedChoice bed)
                 RentBox.Text = bed.Rate.ToString("0.##", CultureInfo.CurrentCulture);
         };
+
+        RentBox.TextChanged += (_, _) => UpdateCoverageHint();
+    }
+
+    // The rent control reminder: shown while the typed rent is within the coverage limit, hidden otherwise.
+    private void UpdateCoverageHint()
+    {
+        if (!_isMoveIn) return;
+        var hint = TryMoney(RentBox.Text, out var rent)
+            ? RentControlRules.MoveInHint(_rules.RentControlWarningsOn, rent, _rules.RentIncreaseCapPercent, _rules.RentCoverageLimit)
+            : null;
+        CoverageHint.Text = hint ?? "";
+        CoverageHint.Visibility = hint == null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     public static MoveInResult? AskMoveIn(Window? owner, string tenantName, List<BedChoice> beds,
@@ -120,16 +134,15 @@ public partial class StayDialog : Window
                 return;
             }
 
-            // The Rent Control Act (RA 9653, Section 7) says a landlord may not demand more than 2 months' deposit
-            // for a residential unit it covers. Ask before going over it; the owner may know it does not apply.
-            if (deposit > Math.Round(rent, 2) * 2)
+            // The Rent Control Act (RA 9653, Section 7) limits the deposit for a residential unit it covers. The number of
+            // months is a setting, because it can change. Ask before going over it; the owner may know it does not apply.
+            var rules = AppSettings.Load();
+            if (RentControlRules.DepositTooHigh(rules.RentControlWarningsOn, deposit, rent, rules.DepositMaxMonths,
+                                                rules.RentCoverageLimit))
             {
                 var ask = ConfirmActionDialog.YesNo(
-                    $"The deposit ({Fmt.Peso(Math.Round(deposit, 2))}) is more than 2 months' rent ({Fmt.Peso(Math.Round(rent, 2) * 2)}).\n\n" +
-                    "For a residential unit covered by the Rent Control Act (RA 9653, Section 7), a landlord may not demand more than 2 months' deposit. " +
-                    "Boarding houses, rooms and bedspaces are covered when the monthly rent is within the limit set for the year.\n\n" +
-                    "Continue with this amount?",
-                    "Deposit above 2 months' rent", confirmText: "Continue");
+                    RentControlRules.DepositMessage(deposit, rent, rules.DepositMaxMonths),
+                    RentControlRules.DepositTitle(rules.DepositMaxMonths), confirmText: "Continue");
                 if (ask != MessageBoxResult.Yes) return;
             }
 
@@ -138,8 +151,8 @@ public partial class StayDialog : Window
                 BedId = bed.Id,
                 Date = DateOnly.FromDateTime(date),
                 MoveOut = moveOut,
-                Rent = Math.Round(rent, 2),
-                Deposit = Math.Round(deposit, 2)
+                Rent = MoneyRounding.Round(rent),
+                Deposit = MoneyRounding.Round(deposit)
             };
 
             var error = _validateIn?.Invoke(result);

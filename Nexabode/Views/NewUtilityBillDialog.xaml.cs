@@ -96,22 +96,14 @@ public partial class NewUtilityBillDialog : Window
             return;
         }
 
-        // The same utility and room must not be billed twice for the same days.
+        // The same utility must not be billed twice for the same days and rooms. A whole-house bill and a bill for
+        // one room overlap, because the whole house includes that room.
         var newPeriod = UtilityRules.EffectivePeriod(key, periodStart, periodEnd)!.Value;
-        var overlapping = db.UtilityBills
-            .Where(b => !b.IsVoided && b.RoomId == scope.RoomId && b.UtilityType.ToLower() == lower)
-            .ToList()
-            .Where(b => UtilityRecalculation.PeriodOf(b) is BillPeriod p && UtilityRules.PeriodsOverlap(p, newPeriod))
-            .ToList();
+        var overlapping = UtilityOverlap.ConflictingBills(db, type, scope.RoomId, newPeriod, null);
         if (overlapping.Count > 0)
         {
-            var list = string.Join("\n", overlapping.Select(b =>
-                UtilityRecalculation.PeriodOf(b) is BillPeriod p
-                    ? $"- {b.BillingMonth}: {Fmt.Date(p.Start)} to {Fmt.Date(p.End)}"
-                    : $"- {b.BillingMonth}"));
             var ask = ConfirmActionDialog.YesNo(
-                $"A {type} bill for {scope.Display} already covers some of the same days:\n\n{list}\n\n" +
-                "Adding this bill may charge tenants twice for those days. Add it anyway?",
+                UtilityOverlap.AddWarning(type, scope.Display.ToLower(), overlapping),
                 "Overlapping bills", confirmText: "Add anyway");
             if (ask != MessageBoxResult.Yes) return;
         }
@@ -120,7 +112,7 @@ public partial class NewUtilityBillDialog : Window
         {
             UtilityType = type,
             BillingMonth = key,
-            TotalAmount = Math.Round(total, 2),
+            TotalAmount = MoneyRounding.Round(total),
             RoomId = scope.RoomId,
             DueDate = DateOnly.FromDateTime(dueDt),
             PeriodStart = periodStart,

@@ -122,13 +122,62 @@ public static class DepositService
         return null;
     }
 
+    // Which stays a change of the held deposit touches, and the deposit each would then have.
+    // stays must be newest first. More deposit goes to the newest stay. Less deposit is taken from the newest stays
+    // first, never below what was already refunded; left is whatever could not be taken (0 when it all fits).
+    public static List<(Occupancy Stay, decimal NewDeposit)> PlanHeldChange(IReadOnlyList<Occupancy> stays, decimal change, out decimal left)
+    {
+        var plan = new List<(Occupancy Stay, decimal NewDeposit)>();
+        left = 0;
+        if (change == 0 || stays.Count == 0) return plan;
+
+        if (change > 0)
+        {
+            plan.Add((stays[0], stays[0].Deposit + change));
+            return plan;
+        }
+
+        left = -change;
+        foreach (var stay in stays)
+        {
+            if (left <= 0) break;
+
+            var room = stay.Deposit - stay.DepositRefunded;
+            if (room <= 0) continue;
+
+            var take = Math.Min(left, room);
+            plan.Add((stay, stay.Deposit - take));
+            left -= take;
+        }
+        return plan;
+    }
+
+    // The rent control check (RA 9653, Section 7) for Edit deposit, the same one Move in and Edit stay make: the deposit a
+    // stay would end up with, against the rent agreed for that stay. Returns the stays this edit changes whose new deposit
+    // is above the limit (empty when warnings are off, the unit is not covered, or nothing is over). It only informs;
+    // the caller asks the Owner, who can always continue.
+    public static List<(Occupancy Stay, decimal NewDeposit)> StaysOverDepositLimit(AppDbContext db, int tenantId, decimal newHeld,
+        bool warningsOn, int maxMonths, decimal coverageLimit)
+    {
+        var change = MoneyRounding.Round(newHeld) - Summary(db, tenantId).Held;
+        var stays = db.Occupancies
+            .Where(o => o.TenantId == tenantId)
+            .ToList()
+            .OrderByDescending(o => o.MoveInDate).ThenByDescending(o => o.Id)
+            .ToList();
+
+        return PlanHeldChange(stays, change, out _)
+            .Where(c => RentControlRules.DepositTooHigh(warningsOn, c.NewDeposit, c.Stay.AgreedRent, maxMonths, coverageLimit))
+            .ToList();
+    }
+
     // Corrects the deposit still held, by changing the deposit recorded on the tenant's stays.
     // More deposit is added to the newest stay. Less deposit is taken from the newest stays first,
     // and never below what was already refunded. Every change is written to the change history.
     // Returns an error message, or null when the deposit was saved.
     public static string? SetHeldDeposit(AppDbContext db, int tenantId, decimal newHeld, string reason)
     {
-        newHeld = Math.Round(newHeld, 2);
+        newHeld = MoneyRounding.Round(newHeld);
         if (newHeld < 0)
             return "The deposit can't be less than zero.";
         if (!ReasonRules.IsReal(reason))
@@ -149,35 +198,16 @@ public static class DepositService
         if (stays.Count == 0)
             return "Deposit is kept on a stay, and this tenant has no stay yet.";
 
-        void SetDeposit(Occupancy stay, decimal newDeposit)
+        var plan = PlanHeldChange(stays, change, out var left);
+        if (left > 0)
+            return "The deposit changed while this was being saved. Nothing was saved.";
+
+        foreach (var (stay, newDeposit) in plan)
         {
             AuditService.Record(db, "Stay", stay.Id, tenantId, "Deposit",
                 StayEditService.MoneyText(stay.Deposit), StayEditService.MoneyText(newDeposit),
                 $"Deposit edited: {reason.Trim()}");
             stay.Deposit = newDeposit;
-        }
-
-        if (change > 0)
-        {
-            SetDeposit(stays[0], stays[0].Deposit + change);
-        }
-        else
-        {
-            var left = -change;
-            foreach (var stay in stays)
-            {
-                if (left <= 0) break;
-
-                var room = stay.Deposit - stay.DepositRefunded;
-                if (room <= 0) continue;
-
-                var take = Math.Min(left, room);
-                SetDeposit(stay, stay.Deposit - take);
-                left -= take;
-            }
-
-            if (left > 0)
-                return "The deposit changed while this was being saved. Nothing was saved.";
         }
 
         db.SaveChanges();
@@ -190,7 +220,7 @@ public static class DepositService
     // Returns an error message, or null when the refund was undone.
     public static string? UndoRefund(AppDbContext db, int tenantId, decimal amount, string reason)
     {
-        amount = Math.Round(amount, 2);
+        amount = MoneyRounding.Round(amount);
         if (amount <= 0)
             return "Enter the amount to put back as a number greater than zero.";
         if (!ReasonRules.IsReal(reason))

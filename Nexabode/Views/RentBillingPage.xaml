@@ -68,7 +68,7 @@
                             <MenuItem x:Name="RestoreRentButton" Header="Restore charge" Click="RestoreRent_Click" IsEnabled="False"
                                       ToolTip="Bring back a voided rent charge, updated to the stay as it is now. Tick Show voided to see voided charges." />
                             <MenuItem x:Name="VoidRentButton" Header="Void charge" Click="VoidRent_Click" IsEnabled="False"
-                                      Foreground="{DynamicResource DangerBrush}"
+                                      Style="{StaticResource DangerMenuItem}"
                                       ToolTip="Cancel a rent charge that has no payments. It stays in the records and can be restored." />
                             <Separator />
                             <MenuItem x:Name="ArchiveButton" Header="Archive" Click="Archive_Click" IsEnabled="False" />

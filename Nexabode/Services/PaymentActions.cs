@@ -26,7 +26,7 @@ public static class PaymentActions
 
         // A payment made from the deposit gives its money back to the deposit, so nothing is handed to the tenant.
         if (payment.Source == DepositService.PaymentSource) givenBack = 0;
-        givenBack = Math.Round(givenBack, 2);
+        givenBack = MoneyRounding.Round(givenBack);
         if (givenBack < 0 || givenBack > payment.Amount)
             return $"The amount given back cannot be more than the payment amount ({Fmt.Peso(payment.Amount)}).";
 

@@ -658,13 +658,18 @@ public partial class BillingPage : Page
             if (canEditAmount)
             {
                 TryMoney(v[2], out var reviewAmount);
-                reviewFields.Add(("Amount", Fmt.Peso(row.Amount), Fmt.Peso(Math.Round(reviewAmount, 2))));
+                reviewFields.Add(("Amount", Fmt.Peso(row.Amount), Fmt.Peso(MoneyRounding.Round(reviewAmount))));
             }
             var reviewList = ConfirmWording.Changes(reviewFields.ToArray());
             if (reviewList.Count == 0) return;
             if (!ConfirmActionDialog.Ask(Owner, "Edit charge",
                     ConfirmWording.EditRecord($"{row.Tenant}'s {row.Description.ToLower()}", reviewList), "Save changes")) return;
         }
+
+        // Rent control (RA 9653): raising a rent charge asks first. Only asks; what was acknowledged goes into the history.
+        var rentControlNote = "";
+        if (canEditAmount && row.Type == ChargeType.Rent && TryMoney(v[2], out var askedAmount) &&
+            !RentControlUi.AskForCharge(Owner, row.Id, row.Amount, MoneyRounding.Round(askedAmount), out rentControlNote)) return;
 
         using var db = AppDb.Create();
         var charge = db.Charges.Include(c => c.Occupancy).First(c => c.Id == row.Id);
@@ -673,7 +678,7 @@ public partial class BillingPage : Page
         {
             if ((before ?? "") != (after ?? ""))
                 AuditService.Record(db, "Charge", charge.Id, charge.Occupancy.TenantId, $"{label}: {kind}",
-                                    before, after, "Charge edited");
+                                    before, after, rentControlNote == "" ? "Charge edited" : "Charge edited. " + rentControlNote);
         }
         TryDate(v[1], out var due);
         LogCharge("description", charge.Description, Blank(v[0]));
@@ -683,8 +688,8 @@ public partial class BillingPage : Page
         if (canEditAmount)
         {
             TryMoney(v[2], out var amount);
-            LogCharge("amount", StayEditService.MoneyText(charge.Amount), StayEditService.MoneyText(Math.Round(amount, 2)));
-            charge.Amount = Math.Round(amount, 2);
+            LogCharge("amount", StayEditService.MoneyText(charge.Amount), StayEditService.MoneyText(MoneyRounding.Round(amount)));
+            charge.Amount = MoneyRounding.Round(amount);
         }
         db.SaveChanges();
 

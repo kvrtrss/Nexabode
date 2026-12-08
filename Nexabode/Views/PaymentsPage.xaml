@@ -104,7 +104,7 @@
                                             <MenuItem x:Name="RestoreButton" Header="Restore payment" Click="RestorePayment_Click" IsEnabled="False"
                                                       ToolTip="Bring back a voided payment. It is applied to the tenant's oldest unpaid charges again. Tick Show voided to see voided payments." />
                                             <MenuItem x:Name="VoidButton" Header="Void payment" Click="VoidPayment_Click" IsEnabled="False"
-                                                      Foreground="{DynamicResource DangerBrush}"
+                                                      Style="{StaticResource DangerMenuItem}"
                                                       ToolTip="Cancel a payment. The charges it paid become unpaid again. It stays in the history and can be restored." />
                                             <Separator />
                                             <MenuItem x:Name="ArchiveButton" Header="Archive" Click="Archive_Click" IsEnabled="False" />

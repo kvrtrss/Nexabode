@@ -27,7 +27,8 @@ public static class ChargeActionsUi
             var charge = ChargeActions.Load(look, chargeId);
             if (charge == null) { Say.Info("That charge could not be found."); return true; }
 
-            var blocked = RecordActionRules.ChargeVoidBlocked(charge.IsVoided, charge.Allocations.Count > 0);
+            var blocked = RecordActionRules.ChargeVoidBlocked(charge.IsVoided, charge.Allocations.Count > 0,
+                                                              ChargeActions.HasActiveAdjustments(look, charge));
             if (blocked != null) { Say.Info(blocked); return false; }
 
             description = charge.Description ?? charge.ChargeType.ToString();

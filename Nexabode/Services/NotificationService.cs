@@ -51,6 +51,7 @@ public static class NotificationService
         AddReminderNotices(db, today, soon, list);
         AddBackupNotice(list);
         AddOwnerNotice(db, list);
+        AddRentControlNotice(today, list);
 
         return list
             .OrderBy(n => n.Rank)
@@ -426,6 +427,28 @@ public static class NotificationService
             Detail = "Make a fresh backup in Settings so that your recent records are protected.",
             Target = NoticeTarget.Settings,
             OpenLabel = "Go to backup settings"
+        });
+    }
+
+    // ---------- Rent control ----------
+
+    // The yearly resolution can change the limits, so once a new year starts the Owner is asked to check them.
+    // The key holds both years: updating the year in Settings clears it, and the next year brings it back as new.
+    private static void AddRentControlNotice(DateOnly today, List<Notice> list)
+    {
+        if (!Session.IsOwner) return;
+        var settings = AppSettings.Load();
+        if (!RentControlRules.RatesOutdated(settings.RentControlWarningsOn, today.Year, settings.RentControlRatesYear)) return;
+
+        list.Add(new Notice
+        {
+            Key = $"rentcontrol:{settings.RentControlRatesYear}:{today.Year}",
+            Tone = "Info",
+            Category = "Rent control",
+            Title = "Check the rent control rates",
+            Detail = RentControlRules.OutdatedText(settings.RentControlRatesYear),
+            Target = NoticeTarget.Settings,
+            OpenLabel = "Open rent control settings"
         });
     }
 }
