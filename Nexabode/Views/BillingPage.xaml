@@ -86,7 +86,7 @@
                         <MenuItem x:Name="RestoreButton" Header="Restore charge" Click="RestoreCharge_Click" IsEnabled="False"
                                   ToolTip="Bring back a voided charge. Tick Show voided to see voided charges." />
                         <MenuItem x:Name="VoidButton" Header="Void charge" Click="VoidCharge_Click" IsEnabled="False"
-                                  Foreground="{DynamicResource DangerBrush}"
+                                  Style="{StaticResource DangerMenuItem}"
                                   ToolTip="Cancel a charge that has no payments. It stays in the records and can be restored." />
                     </ContextMenu>
                 </ui:Button.ContextMenu>

@@ -17,6 +17,21 @@ All notable changes to this project are listed here.
 - Database rules against duplicate rent charges and duplicate utility splits, and a single-instance guard
 - Light and dark themes
 
+## [Unreleased]
+
+### Added
+- **Move in** now warns when the tenant already has a stay on any of the same days, for example moving in, moving out and moving in again on the same day. It names the stays and the days, and can still be saved with **Move in anyway**; a stay saved that way is marked as an exception in the change history.
+
+### Changed
+- A tenant's own stays are now compared on every day they are on record, so a stay moved out on a day and a new move-in on that same day count as overlapping. This also applies to the overlap warning in **Edit stay**. Bed clashes are unchanged.
+- **Rent Billing** now shows a month's rent together with any adjustment charges added to it (for example when the rent was raised after it was paid, such as a bed change to a dearer bed). The amount, balance, status (Partial), the Outstanding and Overdue totals, and a note under the rent ("includes 1 adjustment") all include the adjustment. The paid rent charge itself is still never changed.
+- **Edit rent** is locked for a rent that has adjustments, and a rent charge with active adjustments cannot be voided on its own; void the adjustments first.
+- The deposit warning now follows the rent control coverage limit in Settings, like the rent increase warning: a unit whose rent is above the limit is no longer warned about its deposit.
+- **Move in** shows a quiet reminder under the rent when the rent is within the coverage limit, saying that later increases for this tenant are limited. It does not stop or ask anything.
+- Adding or editing a tenant now warns when another tenant already has the same contact number (written any way), naming them. It can still be saved, since family, couples and housemates may share a phone.
+- **One rounding rule for money.** Every peso amount is now rounded to the nearest centavo, and an exact half goes to the even centavo (banker's rounding, so 0.125 becomes 0.12 and 0.135 becomes 0.14). This is written once in `MoneyRounding` and used for day-based rent, utility splits, payments, deposits and the rent control checks. Before, day-based rent used banker's rounding, utility splits rounded toward zero and the rent control checks rounded halves up. A utility split still adds up to the exact bill; the few centavos left over or short are added to or taken from the first share
+- **Edit deposit** now asks before the deposit goes above the Rent Control Act limit (RA 9653, Section 7), the same question Move in and Edit stay already ask. It compares the deposit the changed stay would have with that stay's rent, follows the same Settings (warnings on or off, number of months, rent coverage limit), only warns, and adds what was acknowledged to the reason in Change history
+
 ## [1.0.1] - fixes
 
 ### Added
@@ -497,3 +512,22 @@ All notable changes to this project are listed here.
 ### For developers
 - `DatePickerLock` (registered in `App.OnStartup`, like `GridInteraction`) makes every `DatePicker` read-only once, so a new date picker needs nothing extra. `PaymentMethods` and `UtilityTypes` hold the lists, and `FormDialog.Ask` has a new optional `latestDate`
 - New tests: `PickerChoicesTests`. No database change: the data version stays 4
+
+## [1.7.0] - Rent control warnings and a privacy notice
+
+### Added
+- **Rent increase warning (RA 9653).** In Edit stay, raising the rent of an existing stay on the same bed above the allowed percentage asks for confirmation before saving. The new rent is compared with the rent the stay had before the edit, and the question shows the old rent, the new rent, the increase in pesos and percent, and the highest rent allowed. It only warns when the rent was at or below the coverage limit, never when the rent is lowered or unchanged, and never for a new move-in or a bed change. It never blocks: choose Continue to save, and the acknowledged warning is added to the reason in the change history
+- **The same warning on the other places a rent can be raised.** Edit charge on Rent Billing and on Billing Charges (a rent charge raised above the rent agreed for the stay plus the allowed percentage; a part-month charge corrected up to the agreed rent does not warn) and Edit bed (only when a tenant is staying in the bed or has a move-in coming up; the message says the tenant's agreed rent is not changed). Lowering or keeping the amount never warns. The acknowledged warning is added to the reason in the change history
+- **Rent control settings** (Settings, General): warnings on or off, the rent increase cap in percent, the rent limit the warnings apply to, the deposit limit in months, and the year the values were set for. Only an Owner can change them; Staff can read them. The input is checked (cap 0 to 100, limit above 0, months 0 to 12). The defaults are the 2026 values (1%, up to 10,000, 2 months, 2026) and an older settings file simply gets them
+- A notification for the Owner when the current year is later than the year the rates were set for: "Rent control rates were last set for 2026. Check for this year's resolution."
+- **Privacy notice** in Settings, About (RA 10173): what tenant data is kept, why, where it is stored, who can see it, and what the Owner is responsible for. The Add tenant and Edit tenant windows say the data is used only for occupancy and billing, and mark the optional fields
+
+### Changed
+- The deposit warning in Move in uses the deposit limit and the on/off choice from Settings instead of a fixed 2 months. Edit stay now gives the same warning when the deposit is changed. The Act section in the message was checked: Section 7 is the rule on advance rent and deposit
+- **Edit tenant and Edit stay ask before saving.** After you select Save changes, a confirmation lists only what will change (for example "Agreed monthly rent: ₱2,500.00 to ₱3,000.00"), the same as Edit charge, Edit payment and Edit bed. Back returns without saving. It covers every way in: the Tenants page, the tenant details window, and the stay clash tools on Rooms & Beds. When a stay edit also changes billing, the Review changes window still follows the confirmation
+
+### For developers
+- `RentControlUi` asks the question for Edit charge and Edit bed; `RentControlRules` has `CheckChargeIncrease`, `CheckBedIncrease` and `BedIncreaseMessage`
+- `RentControlRules` (pure functions, no legal values in it) holds the checks and the wording. `AppSettings` has the five new settings with their defaults, and the settings version is unchanged because an older file loads the defaults by itself. `NotificationService` has the out-of-date reminder
+- `ConfirmWording.StayChanges` and `ConfirmWording.EditStay` hold the wording for the Edit stay confirmation; new tests in `ConfirmWordingTests`
+- New tests: `RentControlRulesTests`, and new `AppSettingsTests` for the defaults and for loading an older settings file. No database change: the data version stays 4

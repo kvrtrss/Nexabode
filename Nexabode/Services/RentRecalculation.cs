@@ -16,6 +16,7 @@ public sealed class RentPlanItem
     public decimal NewAmount { get; init; }
     public decimal Difference { get; init; }
     public string? NewDescription { get; init; }
+    public string Reason { get; init; } = "stay dates changed";   // why the charge changes, for an adjustment's description
     public string Text { get; init; } = string.Empty;
 }
 
@@ -45,7 +46,8 @@ public static class RentRecalculation
 
     // Works out what each existing rent charge of this stay needs. Reads only; changes nothing.
     // 'stay' must still hold its current values. 'edit' holds the proposed ones.
-    // The rent amount used is the stay's current agreed rent: a rent change applies from now on.
+    // A changed monthly rent applies to the generated rent of this month and later months; earlier months keep the
+    // rent they were billed at. Paid charges are never altered: extra rent becomes an adjustment charge.
     public static List<RentPlanItem> Plan(AppDbContext db, Occupancy stay, StayEdit edit,
                                           bool fullRentForPartialMonths)
     {
@@ -72,27 +74,40 @@ public static class RentRecalculation
             .Select(o => new StayRange(o.Id, o.MoveInDate, o.MoveOutDate))
             .ToList();
 
+        // A new monthly rent applies from this month on. Earlier months keep the rent they were billed at.
+        var today = StayQueries.Today;
+        var thisMonth = new DateOnly(today.Year, today.Month, 1);
+        var rentChanged = edit.Rent != stay.AgreedRent;
+
         foreach (var charge in rentCharges.OrderBy(c => c.BillingMonth))
         {
             if (!TryMonth(charge.BillingMonth, out var month)) continue;
 
             var oldDays = StayRules.DaysIn(oldRange, month);
             var newDays = StayRules.DaysIn(newRange, month);
-            if (oldDays == newDays) continue;   // this change does not touch that month
+            var rentApplies = rentChanged && month >= thisMonth;
+            if (oldDays == newDays && !rentApplies) continue;   // this change does not touch that month
+
+            var rentForMonth = rentApplies ? edit.Rent : stay.AgreedRent;
 
             var linked = adjustments.Where(a => a.AdjustsChargeId == charge.Id).ToList();
             var currentTotal = charge.Amount + linked.Sum(a => a.Amount);
             var paidTotal = charge.Allocations.Sum(a => a.AmountApplied)
                           + linked.Sum(a => a.Allocations.Sum(x => x.AmountApplied));
 
-            var expected = ExpectedRent(stay.AgreedRent, edit.MoveIn, edit.MoveOut, otherStays, month,
+            var expected = ExpectedRent(rentForMonth, edit.MoveIn, edit.MoveOut, otherStays, month,
                                         fullRentForPartialMonths);
             var decision = RentAdjustmentRules.Decide(currentTotal, paidTotal, linked.Count > 0, expected?.Amount);
             if (decision.Action == RentAction.None) continue;
 
             var label = MonthLabel(month);
             var monthDays = DateTime.DaysInMonth(month.Year, month.Month);
-            var days = $"billable days changed from {oldDays} to {newDays} of {monthDays}";
+            var changes = new List<string>();
+            if (oldDays != newDays) changes.Add($"billable days changed from {oldDays} to {newDays} of {monthDays}");
+            if (rentApplies) changes.Add($"monthly rent changed from {Fmt.Peso(stay.AgreedRent)} to {Fmt.Peso(edit.Rent)}");
+            var days = string.Join("; ", changes);
+            var reason = oldDays != newDays && rentApplies ? "stay dates and rent changed"
+                       : rentApplies ? "rent changed" : "stay dates changed";
 
             var text = decision.Action switch
             {
@@ -132,6 +147,7 @@ public static class RentRecalculation
                 NewAmount = decision.NewAmount,
                 Difference = decision.Difference,
                 NewDescription = expected?.Description,
+                Reason = reason,
                 Text = text
             });
         }
@@ -183,7 +199,7 @@ public static class RentRecalculation
                         OccupancyId = stay.Id,
                         BillingMonth = charge.BillingMonth,
                         ChargeType = ChargeType.Other,
-                        Description = $"Rent adjustment - {label} (stay dates changed)",
+                        Description = $"Rent adjustment - {label} ({item.Reason})",
                         Amount = item.Difference,
                         DueDate = charge.DueDate > today ? charge.DueDate : today,
                         AdjustsChargeId = charge.Id

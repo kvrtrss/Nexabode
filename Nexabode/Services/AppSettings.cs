@@ -23,6 +23,14 @@ public class AppSettings
     public string DesktopReminderLastShown { get; set; } = "";   // "yyyy-MM-dd" of the last pop-up, so a day gets one
     public List<string> ReadNoticeKeys { get; set; } = new();   // notifications marked as read (a changed situation gets a new key)
 
+    // Rent control (RA 9653). These are warnings only and nothing is blocked. The limits are set by government
+    // resolution and change yearly, so they live here and the Owner updates them. Defaults are for 2026.
+    public bool RentControlWarningsOn { get; set; } = true;       // false = no rent control warnings at all
+    public decimal RentIncreaseCapPercent { get; set; } = 1.0m;   // the most a continuing tenant's rent may rise, in percent
+    public decimal RentCoverageLimit { get; set; } = 10000m;      // warnings apply when the monthly rent is at or below this
+    public int DepositMaxMonths { get; set; } = 2;                // the most deposit, in months of rent, before a warning
+    public int RentControlRatesYear { get; set; } = 2026;         // the year these values were set for
+
     // Raised whenever a default changes on purpose, so a settings file saved by an older version is brought along once.
     //   1 = partial months are charged the full monthly rent (before, they were billed by days)
     private const int CurrentVersion = 1;

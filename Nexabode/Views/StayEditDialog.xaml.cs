@@ -114,8 +114,8 @@ public partial class StayEditDialog : Window
             BedId = bed.Id,
             MoveIn = DateOnly.FromDateTime(inDate),
             MoveOut = moveOut,
-            Rent = Math.Round(rent, 2),
-            Deposit = Math.Round(deposit, 2),
+            Rent = MoneyRounding.Round(rent),
+            Deposit = MoneyRounding.Round(deposit),
             Reason = ReasonBox.Text.Trim()
         };
 
@@ -161,7 +161,44 @@ public partial class StayEditDialog : Window
             _acknowledged = null;
         }
 
+        // Rent control (RA 9653) warnings. They only ask; the Owner or Staff can always continue. What was acknowledged
+        // is added to the reason, so the change history shows it.
+        if (!AskRentControl(result)) return;
+
         _result = result;
         DialogResult = true;
+    }
+
+    // False when the person chose not to continue after a rent control warning (the window stays open).
+    private bool AskRentControl(StayEdit result)
+    {
+        var rules = AppSettings.Load();
+
+        // A rent increase is only checked for a continuing tenant: the same stay on the same bed.
+        if (result.BedId == _original.BedId)
+        {
+            var check = RentControlRules.CheckIncrease(rules.RentControlWarningsOn, _original.Rent, result.Rent,
+                                                      rules.RentIncreaseCapPercent, rules.RentCoverageLimit);
+            if (check != null)
+            {
+                var ask = ConfirmActionDialog.YesNo(RentControlRules.IncreaseMessage(check, rules.RentIncreaseCapPercent),
+                                                    RentControlRules.IncreaseTitle, this, "Continue");
+                if (ask != MessageBoxResult.Yes) return false;
+                result.Reason += " " + RentControlRules.IncreaseNote(check);
+            }
+        }
+
+        // The deposit is only checked when it was changed, so editing just the rent does not repeat an old warning.
+        if (result.Deposit != _original.Deposit &&
+            RentControlRules.DepositTooHigh(rules.RentControlWarningsOn, result.Deposit, result.Rent, rules.DepositMaxMonths,
+                                            rules.RentCoverageLimit))
+        {
+            var ask = ConfirmActionDialog.YesNo(RentControlRules.DepositMessage(result.Deposit, result.Rent, rules.DepositMaxMonths),
+                                                RentControlRules.DepositTitle(rules.DepositMaxMonths), this, "Continue");
+            if (ask != MessageBoxResult.Yes) return false;
+            result.Reason += " " + RentControlRules.DepositNote(result.Deposit, result.Rent, rules.DepositMaxMonths);
+        }
+
+        return true;
     }
 }

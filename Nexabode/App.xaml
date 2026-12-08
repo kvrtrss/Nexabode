@@ -83,6 +83,17 @@
                 </Style.Triggers>
             </Style>
 
+            <!-- A menu item for something that voids or removes: red text while it can be used, and the usual
+                 dimmed grey while it cannot (for example, a rent charge that is not generated yet). -->
+            <Style x:Key="DangerMenuItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                <Style.Triggers>
+                    <Trigger Property="IsEnabled" Value="False">
+                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+
             <!-- Buttons in a toolbar row: the same size and gap everywhere. -->
             <Style x:Key="ToolbarButton" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
                 <Setter Property="Margin" Value="0,0,8,8" />

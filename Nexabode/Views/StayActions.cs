@@ -60,7 +60,23 @@ public static class StayActions
             });
         if (result == null) return false;
 
+        // A short review of what changes, like Edit charge. Back leaves the stay as it was.
+        var changes = ConfirmWording.StayChanges(
+            StayEditService.BedName(db, stay.BedId), StayEditService.BedName(db, result.BedId),
+            stay.MoveInDate, result.MoveIn,
+            stay.MoveOutDate, result.MoveOut,
+            stay.AgreedRent, result.Rent,
+            stay.Deposit, result.Deposit);
+        if (changes.Count == 0) return false;
+        if (!ConfirmActionDialog.Ask(owner, "Edit stay", ConfirmWording.EditStay(tenantName, changes), "Save changes"))
+            return false;
+
         var report = StayImpact.Analyze(db, stay, result);
+        if (report.BlockedText() is string blocked)
+        {
+            Say.Info(blocked, owner);
+            return false;
+        }
         if (report.HasBillingImpact && !ImpactDialog.Confirm(owner, tenantName, report.ToText(), "Save the stay"))
             return false;
 

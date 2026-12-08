@@ -184,7 +184,8 @@ public partial class GenerateRentDialog : Window
         else if (forcedSingle)
         {
             ModeHint.Text = "This tenant has more than one stay this month (for example after a bed change), so each stay is billed by days. " +
-                            "That way the full rent is not charged twice.";
+                            "That way the full rent is not charged twice. If one of the stays was entered by mistake, cancel it " +
+                            "under Stay history on the Tenants page and the choice comes back.";
         }
         else if (!ids.Any(IsPartialStay))
         {

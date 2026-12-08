@@ -15,12 +15,13 @@ public static class BillingRules
         .ToList();
 
     // Splits a bill into equal shares that always add up to the exact total.
-    // Leftover centavos go to the first share.
+    // Each share is rounded with the app's money rule (MoneyRounding: nearest centavo, halves to even).
+    // Whatever the rounding leaves over or short, a few centavos, is added to or taken from the first share.
     public static decimal[] SplitEvenly(decimal total, int count)
     {
         if (count <= 0) throw new ArgumentOutOfRangeException(nameof(count));
 
-        var share = Math.Round(total / count, 2, MidpointRounding.ToZero);
+        var share = MoneyRounding.Round(total / count);
         var leftover = total - share * count;
 
         var shares = Enumerable.Repeat(share, count).ToArray();
@@ -28,7 +29,7 @@ public static class BillingRules
         return shares;
     }
 
-    // Rent for one stay in one month. Returns null when the stay has no billable days that month.
+    // Rent for one stay in one month, prorated by days and rounded with MoneyRounding. Returns null when the stay has no billable days that month.
     // byDays: bill by the days stayed instead of the full agreed rent.
     // movedStraightIntoAnotherBed: the tenant's next stay starts on this stay's move-out day,
     // so that day belongs to the new stay and is not counted twice.
@@ -53,7 +54,7 @@ public static class BillingRules
         if (days >= daysInMonth) return new RentCalculation(agreedRent, "Monthly rent", false);
 
         return new RentCalculation(
-            Math.Round(agreedRent * days / daysInMonth, 2),
+            MoneyRounding.Round(agreedRent * days / daysInMonth),
             $"Rent ({days} of {daysInMonth} days)",
             true);
     }

@@ -58,6 +58,7 @@ public partial class SettingsPage : Page
         ShowLastBackup();
         LoadAppearance();
         LoadBilling();
+        LoadRentControl();
         LoadSecurity();
         LoadReminders();
         var rulesOn = DbInitializer.CountActiveSafetyRules(db);
@@ -101,6 +102,62 @@ public partial class SettingsPage : Page
     {
         if (_loadingDueDay || RentDueDayCombo.SelectedItem is not int day) return;
         AppSettings.Update(s => s.RentDueDay = day);   // saved at once; the Rent Billing page reads it each time
+    }
+
+    // ---------- Rent control ----------
+
+    private void LoadRentControl()
+    {
+        var settings = AppSettings.Load();
+        RentControlCheck.IsChecked = settings.RentControlWarningsOn;
+        RentCapBox.Text = settings.RentIncreaseCapPercent.ToString("0.##", CultureInfo.CurrentCulture);
+        RentLimitBox.Text = settings.RentCoverageLimit.ToString("0.##", CultureInfo.CurrentCulture);
+        DepositMonthsBox.Text = settings.DepositMaxMonths.ToString(CultureInfo.CurrentCulture);
+        RatesYearBox.Text = settings.RentControlRatesYear.ToString(CultureInfo.CurrentCulture);
+        RentControlError.Visibility = Visibility.Collapsed;
+
+        // Only an Owner can change these; Staff can read them.
+        var owner = Session.IsOwner;
+        RentControlCheck.IsEnabled = owner;
+        foreach (var box in new[] { RentCapBox, RentLimitBox, DepositMonthsBox, RatesYearBox }) box.IsReadOnly = !owner;
+        RentControlSaveButton.Visibility = owner ? Visibility.Visible : Visibility.Collapsed;
+        RentControlStaffNote.Visibility = owner ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void RentControlSave_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Session.IsOwner) return;
+
+        const NumberStyles number = NumberStyles.Number;
+        var culture = CultureInfo.CurrentCulture;
+        if (!decimal.TryParse(RentCapBox.Text, number, culture, out var cap) ||
+            !decimal.TryParse(RentLimitBox.Text, number, culture, out var limit) ||
+            !int.TryParse(DepositMonthsBox.Text, NumberStyles.Integer, culture, out var months) ||
+            !int.TryParse(RatesYearBox.Text, NumberStyles.Integer, culture, out var year))
+        {
+            ShowRentControlError("Enter numbers only. The deposit months and the year must be whole numbers.");
+            return;
+        }
+
+        var error = RentControlRules.SettingsError(cap, limit, months, year);
+        if (error != null) { ShowRentControlError(error); return; }
+
+        AppSettings.Update(s =>
+        {
+            s.RentControlWarningsOn = RentControlCheck.IsChecked == true;
+            s.RentIncreaseCapPercent = cap;
+            s.RentCoverageLimit = limit;
+            s.DepositMaxMonths = months;
+            s.RentControlRatesYear = year;
+        });
+        RentControlError.Visibility = Visibility.Collapsed;
+        Say.Info("Rent control settings saved.", Owner);
+    }
+
+    private void ShowRentControlError(string message)
+    {
+        RentControlError.Text = message;
+        RentControlError.Visibility = Visibility.Visible;
     }
 
     // ---------- Windows reminders ----------

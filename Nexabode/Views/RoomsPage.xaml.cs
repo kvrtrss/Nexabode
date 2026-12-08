@@ -830,7 +830,7 @@ public partial class RoomsPage : Page
         TryMoney(values[1], out var rate);
 
         using var db = AppDb.Create();
-        var bed = new Bed { RoomId = room.Id, BedLabel = values[0].Trim(), MonthlyRate = Math.Round(rate, 2) };
+        var bed = new Bed { RoomId = room.Id, BedLabel = values[0].Trim(), MonthlyRate = MoneyRounding.Round(rate) };
         db.Beds.Add(bed);
         using (var tx = db.Database.BeginTransaction())
         {
@@ -869,20 +869,24 @@ public partial class RoomsPage : Page
 
         var changes = ConfirmWording.Changes(
             ("Bed label", bed.Label, values[0]),
-            ("Monthly rent", Fmt.Peso(bed.Rate), Fmt.Peso(Math.Round(rate, 2))));
+            ("Monthly rent", Fmt.Peso(bed.Rate), Fmt.Peso(MoneyRounding.Round(rate))));
         if (changes.Count == 0) return;
         if (!ConfirmActionDialog.Ask(Owner, "Edit bed", ConfirmWording.EditBed(room.Name, bed.Label, changes))) return;
+
+        // Rent control (RA 9653): raising the rent of a bed with a tenant in it asks first. Only asks; it goes into the history.
+        if (!RentControlUi.AskForBed(Owner, bed.Id, bed.Rate, MoneyRounding.Round(rate), out var rentControlNote)) return;
+        var bedReason = rentControlNote == "" ? "Bed edited" : "Bed edited. " + rentControlNote;
 
         using var db = AppDb.Create();
         var entity = db.Beds.Find(bed.Id)!;
         if (entity.BedLabel != values[0].Trim())
             AuditService.Record(db, "Bed", bed.Id, null, "Bed label", $"{room.Name} / {entity.BedLabel}",
                                 $"{room.Name} / {values[0].Trim()}", "Bed edited");
-        if (entity.MonthlyRate != Math.Round(rate, 2))
+        if (entity.MonthlyRate != MoneyRounding.Round(rate))
             AuditService.Record(db, "Bed", bed.Id, null, "Monthly rent", StayEditService.MoneyText(entity.MonthlyRate),
-                                StayEditService.MoneyText(Math.Round(rate, 2)), "Bed edited");
+                                StayEditService.MoneyText(MoneyRounding.Round(rate)), bedReason);
         entity.BedLabel = values[0].Trim();
-        entity.MonthlyRate = Math.Round(rate, 2);
+        entity.MonthlyRate = MoneyRounding.Round(rate);
         db.SaveChanges();
 
         Reload();

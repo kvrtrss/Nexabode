@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Nexabode.Data;
 using Nexabode.Models;
 
@@ -45,6 +45,22 @@ public static class UtilityBillActions
         return shares.Concat(adjustments).ToList();
     }
 
+    // Tenants who would be charged twice if this voided bill were restored (they already hold a share of another
+    // bill for the same utility and days). Empty when there is no clash. The page asks before restoring.
+    public static List<DoubleBilling> RestoreOverlaps(AppDbContext db, int billId)
+    {
+        var bill = db.UtilityBills.Find(billId);
+        if (bill == null || UtilityRecalculation.PeriodOf(bill) is not BillPeriod period) return new();
+
+        var back = VoidedWithBill(db, billId).Where(c => c.AdjustsChargeId == null).Select(c => c.Id).ToList();
+        if (back.Count == 0) return new();
+
+        var tenantIds = db.Charges.IgnoreQueryFilters()
+            .Where(c => back.Contains(c.Id))
+            .Select(c => c.Occupancy.TenantId).Distinct().ToList();
+        return UtilityOverlap.DoubleBilled(db, bill, period, tenantIds);
+    }
+
     public static string? Void(AppDbContext db, int billId, string reason)
     {
         var bill = db.UtilityBills.Find(billId);
@@ -79,6 +95,7 @@ public static class UtilityBillActions
         if (blocked != null) return blocked;
 
         var back = VoidedWithBill(db, billId);
+
         foreach (var charge in back)
         {
             charge.IsVoided = false;

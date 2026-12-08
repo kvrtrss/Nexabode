@@ -40,7 +40,7 @@ Nexabode is a free, open-source Windows desktop application developed as an **ac
 It is designed for local use. Data is stored on your computer in an encrypted database, with no online account required. Review the [security notes](#security-notes) and [disclaimer](#disclaimer) before storing real tenant or financial information.
 
 <p align="center">
-  <img src="docs/specs.svg" width="50%" alt="Nexabode specs: version 1.6.2, Windows 10 and 11, .NET 10, SQLCipher 4, MIT license">
+  <img src="docs/specs.svg" width="50%" alt="Nexabode specs: version 1.7.0, Windows 10 and 11, .NET 10, SQLCipher 4, MIT license">
 </p>
 
 ## Screenshots
@@ -147,6 +147,12 @@ It is designed for local use. Data is stored on your computer in an encrypted da
 - Optional tips (such as adding a second Owner) are listed separately and never counted on the bell.
 - A banner on the Dashboard reminds you to make your first backup and to save your Owner recovery key, and goes away once done.
 
+**Rent control and privacy**
+
+- Warnings for the Rent Control Act (RA 9653), never blocks. Changing the rent of an existing stay on the same bed asks for confirmation when it is raised above the allowed percentage, and a deposit above the allowed number of months asks for confirmation in Move in and Edit stay. An acknowledged warning is written into the change history.
+- The percentage, the rent limit it applies to, the deposit months and the year they were set for are settings (**Settings**, then **General**), because they are set by government resolution and change yearly. Only an Owner can change them, and a notification asks the Owner to check them when a new year starts.
+- A privacy notice (**Settings**, then **About**) explains what tenant data is kept, why, where, and who can see it, and the Add tenant window says which fields are optional.
+
 **Security and data protection**
 
 - Locally stored, encrypted SQLite database using the SQLCipher 4 file format. Its key is protected by the Windows Data Protection API, saved safely, and kept with a spare copy.
@@ -208,10 +214,10 @@ Open PowerShell in the folder containing the downloaded file and run:
 Get-FileHash .\Nexabode-x.y.z-win-x64.zip -Algorithm SHA256
 ```
 
-**Example:** for `Nexabode-1.6.2-win-x64.zip`, run:
+**Example:** for `Nexabode-1.7.0-win-x64.zip`, run:
 
 ```powershell
-Get-FileHash .\Nexabode-1.6.2-win-x64.zip -Algorithm SHA256
+Get-FileHash .\Nexabode-1.7.0-win-x64.zip -Algorithm SHA256
 ```
 
 Compare the resulting hash with the SHA-256 value published for that exact release asset. A matching hash verifies that the file matches the published checksum; it does not independently prove that the software is free from vulnerabilities.

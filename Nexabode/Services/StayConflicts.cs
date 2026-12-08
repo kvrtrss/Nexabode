@@ -10,10 +10,12 @@ public sealed record StayConflict(int OccupancyId, string TenantName, string Bed
 public static class StayConflicts
 {
     public static List<StayConflict> ForBed(AppDbContext db, int bedId, StayRange proposed) =>
-        Find(db.Occupancies.Where(o => o.BedId == bedId), proposed);
+        Find(db.Occupancies.Where(o => o.BedId == bedId), proposed, o => o.BedRange());
 
+    // The tenant's own stays are compared on every day they are on record, not on the days they hold a bed: a stay
+    // moved out on Dec 8 and a new move-in on Dec 8 are two stay records for Dec 8, even though the bed was free again.
     public static List<StayConflict> ForTenant(AppDbContext db, int tenantId, StayRange proposed) =>
-        Find(db.Occupancies.Where(o => o.TenantId == tenantId), proposed);
+        Find(db.Occupancies.Where(o => o.TenantId == tenantId), proposed, o => o.StayDays());
 
     // Overlaps on the bed that this change would CREATE or MAKE LONGER. An overlap that already exists
     // and does not grow is left out, so ending or shortening a stay is never blocked by it.
@@ -41,7 +43,8 @@ public static class StayConflicts
             .ToList();
     }
 
-    private static List<StayConflict> Find(IQueryable<Occupancy> candidates, StayRange proposed)
+    private static List<StayConflict> Find(IQueryable<Occupancy> candidates, StayRange proposed,
+                                           Func<Occupancy, StayRange> daysOf)
     {
         var stays = candidates
             .Where(o => o.Id != proposed.Id)
@@ -54,8 +57,8 @@ public static class StayConflicts
         foreach (var o in stays)
         {
             var range = new StayRange(o.Id, o.MoveInDate, o.MoveOutDate);
-            // A tenant who has already left no longer holds the bed, so their last (billed) day doesn't block a move-in.
-            if (StayRules.Overlap(proposed, o.BedRange()) is DateSpan span)
+            // On a bed, a tenant who has already left no longer holds it, so their last (billed) day doesn't block a move-in.
+            if (StayRules.Overlap(proposed, daysOf(o)) is DateSpan span)
                 found.Add(new StayConflict(o.Id, o.Tenant.FullName, BedName(o), range, span));
         }
         return found.OrderBy(c => c.Stay.MoveIn).ToList();

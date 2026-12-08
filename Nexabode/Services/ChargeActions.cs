@@ -22,12 +22,19 @@ public static class ChargeActions
 
     private static DateOnly Today => DateOnly.FromDateTime(Clock.Today);
 
+    // True for a rent charge that has adjustment charges (not voided) added to it. Only rent is checked: the rent
+    // page shows the rent and its adjustments as one amount, so the rent cannot be voided out from under them.
+    public static bool HasActiveAdjustments(AppDbContext db, Charge charge) =>
+        charge.ChargeType == ChargeType.Rent &&
+        db.Charges.IgnoreQueryFilters().Any(c => c.AdjustsChargeId == charge.Id && !c.IsVoided);
+
     public static string? Void(AppDbContext db, int chargeId, string reason)
     {
         var charge = Load(db, chargeId);
         if (charge == null) return "That charge could not be found.";
 
-        var blocked = RecordActionRules.ChargeVoidBlocked(charge.IsVoided, charge.Allocations.Count > 0);
+        var blocked = RecordActionRules.ChargeVoidBlocked(charge.IsVoided, charge.Allocations.Count > 0,
+                                                          HasActiveAdjustments(db, charge));
         if (blocked != null) return blocked;
 
         charge.IsVoided = true;

@@ -21,7 +21,11 @@
             <controls:FieldLabel Label="Move-in date" Required="True" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
             <DatePicker x:Name="MoveInDate" AutomationProperties.IsRequiredForForm="True" Margin="0,0,0,12" />
             <controls:FieldLabel Label="Agreed monthly rent (₱)" Required="True" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
-            <ui:TextBox x:Name="RentBox" AutomationProperties.IsRequiredForForm="True" Margin="0,0,0,12" />
+            <StackPanel Margin="0,0,0,12">
+                <ui:TextBox x:Name="RentBox" AutomationProperties.IsRequiredForForm="True" />
+                <TextBlock x:Name="CoverageHint" Style="{StaticResource MutedText}" TextWrapping="Wrap"
+                           FontSize="12" Margin="0,4,0,0" Visibility="Collapsed" />
+            </StackPanel>
             <TextBlock Text="Move-out date (the tenant's last day in the bed)" Style="{StaticResource MutedText}" Margin="0,0,0,4" />
             <CheckBox x:Name="OngoingCheck" Content="Ongoing stay (no move-out date)" IsChecked="True"
                       Click="Ongoing_Click" Margin="0,0,0,6" />

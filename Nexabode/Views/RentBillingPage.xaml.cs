@@ -22,6 +22,13 @@ public partial class RentBillingPage : Page
         public bool IsVoided { get; set; }
         public DateOnly? DueDate { get; set; }
         public decimal Balance => Amount - Paid;
+        // For rent that exists: the rent charge together with the adjustment charges added to it. Amount and Paid above
+        // are the totals of both, so the page shows what the tenant really owes for the month.
+        public RentTotal? Totals { get; set; }
+        // The rent charge on its own (what Edit rent changes). The same as Amount and Paid when there is no adjustment.
+        public decimal BaseAmount => Totals?.Rent.Amount ?? Amount;
+        public decimal BasePaid => Totals?.Rent.Paid ?? Paid;
+        public bool HasAdjustments => Totals?.HasAdjustments ?? false;
         public int? ChargeId { get; set; }
         public bool IsArchived { get; set; }
         // True when full rent was wanted but this tenant has more than one stay in the month, so it was billed by days.
@@ -30,13 +37,13 @@ public partial class RentBillingPage : Page
         // Payment status for rent that exists (Paid, Partial, Unpaid or Overdue), the same words as Billing Charges.
         public string Status => IsVoided ? "Voided"
                               : IsArchived && Settled ? "Archived"
-                              : Generated ? BillingRules.ChargeStatus(Amount, Paid, DueDate ?? DateOnly.MaxValue,
+                              : Generated ? BillingRules.ChargeStatus(Amount, Paid, Totals?.StatusDueDate ?? DueDate ?? DateOnly.MaxValue,
                                                                       DateOnly.FromDateTime(DateTime.Today))
                               : "Not generated";
         public string DueText => DueDate is DateOnly due ? Fmt.Date(due) : "";
         public string BalanceText => Generated && !IsVoided ? Fmt.Peso(Math.Max(0, Balance)) : "";
         // Two-line rows: second line of the first column (bed and details), and of the rent column (what is left).
-        public string LineTwo => string.Join("  ·  ", new[] { Bed, Details }.Where(t => !string.IsNullOrWhiteSpace(t)));
+        public string LineTwo => string.Join("  ·  ", new[] { Bed, Details, Totals?.Note }.Where(t => !string.IsNullOrWhiteSpace(t)));
         public string BalanceLine => Generated && !IsVoided ? (Balance <= 0 ? "Paid in full" : $"Balance {Fmt.Peso(Balance)}") : "";
     }
 
@@ -206,6 +213,10 @@ public partial class RentBillingPage : Page
             .GroupBy(c => c.OccupancyId)
             .ToDictionary(g => g.Key, g => g.First());
 
+        // Adjustment charges (rent raised after the month's rent was paid) belong to the rent they adjust, so the row
+        // shows the rent and its adjustments added together.
+        var adjustments = RentTotals.AdjustmentsFor(db, existing.Values.Select(c => c.Id));
+
         var rows = new List<RentRow>();
 
         foreach (var stay in stays.OrderBy(s => s.Tenant.FullName).ThenBy(s => s.MoveInDate))
@@ -214,14 +225,17 @@ public partial class RentBillingPage : Page
 
             if (existing.TryGetValue(stay.Id, out var charge))
             {
+                // A voided rent charge is shown on its own: it no longer counts, and neither do its adjustments.
+                var totals = RentTotals.Of(charge, charge.IsVoided ? null : adjustments.GetValueOrDefault(charge.Id));
                 rows.Add(new RentRow
                 {
                     OccupancyId = stay.Id,
                     Tenant = stay.Tenant.FullName,
                     Bed = bed,
                     Details = charge.Description ?? "Monthly rent",
-                    Amount = charge.Amount,
-                    Paid = charge.Allocations.Sum(a => a.AmountApplied),
+                    Amount = totals.Amount,
+                    Paid = totals.Paid,
+                    Totals = totals,
                     Generated = true,
                     IsVoided = charge.IsVoided,
                     ChargeId = charge.Id,
@@ -299,9 +313,10 @@ public partial class RentBillingPage : Page
         var generated = live.Where(r => r.Generated).ToList();
         var missing = live.Count - generated.Count;
         var unpaid = generated.Sum(r => Math.Max(0, r.Balance));
-        var overdue = generated
-            .Where(r => r.DueDate is DateOnly due && due < today)
-            .Sum(r => Math.Max(0, r.Balance));
+        // Overdue is judged part by part: an adjustment added today is not late just because the rent was due earlier.
+        var overdue = generated.Sum(r => r.Totals is { } t
+            ? t.OverdueBalance(today)
+            : (r.DueDate is DateOnly due && due < today ? Math.Max(0, r.Balance) : 0m));
 
         TotalCard.Value = Fmt.Peso(live.Sum(r => r.Amount));
         TotalCard.Caption = "Expected this month";
@@ -357,8 +372,10 @@ public partial class RentBillingPage : Page
     {
         if (SelectedRow is not RentRow { Generated: true, IsVoided: false, ChargeId: int chargeId } row) return;
 
-        // The amount is locked once money has been paid on the charge, the same rule as Billing Charges.
-        var canEditAmount = row.Paid == 0;
+        // The amount is locked once money has been paid on the charge, the same rule as Billing Charges. It is also locked
+        // when adjustment charges have been added to it: the row shows the total of both, and the adjustments belong to
+        // the rent as it was billed.
+        var canEditAmount = row.BasePaid == 0 && !row.HasAdjustments;
 
         var fields = new List<(string Label, string Value)>
         {
@@ -367,15 +384,18 @@ public partial class RentBillingPage : Page
                 (row.DueDate ?? DateOnly.FromDateTime(DateTime.Today)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
         };
         if (canEditAmount)
-            fields.Add(("Amount", row.Amount.ToString("0.##", CultureInfo.CurrentCulture)));
+            fields.Add(("Amount", row.BaseAmount.ToString("0.##", CultureInfo.CurrentCulture)));
         fields.Add(("Reason for the change", ""));
         var reasonIndex = fields.Count - 1;
 
         var note = canEditAmount
-            ? $"Rent: {Fmt.Peso(row.Amount)}. Only this charge is changed. If you later edit the tenant's stay, " +
+            ? $"Rent: {Fmt.Peso(row.BaseAmount)}. Only this charge is changed. If you later edit the tenant's stay, " +
               "Nexabode compares this charge with the rent calculated for the new dates and may suggest an adjustment."
-            : $"Rent: {Fmt.Peso(row.Amount)}. The amount cannot be changed because a payment has been applied to this charge. " +
-              "If the amount is wrong, void the payment first.";
+            : row.HasAdjustments
+                ? $"Rent charge: {Fmt.Peso(row.BaseAmount)}, plus {Fmt.Peso(row.Totals!.AdjustmentTotal)} in adjustments added after it was billed " +
+                  $"(total {Fmt.Peso(row.Amount)}). The amount cannot be changed here. To correct an adjustment, edit or void it on Billing Charges."
+                : $"Rent: {Fmt.Peso(row.BaseAmount)}. The amount cannot be changed because a payment has been applied to this charge. " +
+                  "If the amount is wrong, void the payment first.";
 
         var isDate = fields.Select(f => f.Label == "Due date").ToArray();   // the due date is picked from a calendar
 
@@ -384,7 +404,7 @@ public partial class RentBillingPage : Page
             {
                 if (vals[0].Trim() == "") return "Enter the details of the charge.";
                 if (!TryDate(vals[1], out _)) return "Select the due date.";
-                if (canEditAmount && (!TryMoney(vals[2], out var amount) || Math.Round(amount, 2) <= 0))
+                if (canEditAmount && (!TryMoney(vals[2], out var amount) || MoneyRounding.Round(amount) <= 0))
                     return "Enter the amount as a number greater than zero.";
                 if (!ReasonRules.IsReal(vals[reasonIndex])) return "Enter a reason for the change (at least 3 letters or digits).";
                 return null;
@@ -402,13 +422,18 @@ public partial class RentBillingPage : Page
             if (canEditAmount)
             {
                 TryMoney(v[2], out var reviewAmount);
-                reviewFields.Add(("Amount", Fmt.Peso(row.Amount), Fmt.Peso(Math.Round(reviewAmount, 2))));
+                reviewFields.Add(("Amount", Fmt.Peso(row.BaseAmount), Fmt.Peso(MoneyRounding.Round(reviewAmount))));
             }
             var reviewList = ConfirmWording.Changes(reviewFields.ToArray());
             if (reviewList.Count == 0) return;
             if (!ConfirmActionDialog.Ask(Owner, "Edit rent",
                     ConfirmWording.EditRecord($"{row.Tenant}'s rent", reviewList), "Save changes")) return;
         }
+
+        // Rent control (RA 9653): raising the amount asks first. Only asks; what was acknowledged goes into the reason.
+        var rentControlNote = "";
+        if (canEditAmount && TryMoney(v[2], out var askedAmount) &&
+            !RentControlUi.AskForCharge(Owner, chargeId, row.BaseAmount, MoneyRounding.Round(askedAmount), out rentControlNote)) return;
 
         using var db = AppDb.Create();
         var charge = db.Charges
@@ -428,8 +453,15 @@ public partial class RentBillingPage : Page
             LoadList();
             return;
         }
+        if (canEditAmount && ChargeActions.HasActiveAdjustments(db, charge))
+        {
+            Say.Info("An adjustment was just added to this rent, so the amount cannot be changed here. Nothing was saved.");
+            LoadList();
+            return;
+        }
 
         var reason = v[reasonIndex].Trim();
+        if (rentControlNote != "") reason += " " + rentControlNote;
         var key = charge.BillingMonth;
         var tenantId = charge.Occupancy.TenantId;
         var changes = 0;
@@ -455,7 +487,7 @@ public partial class RentBillingPage : Page
         if (canEditAmount)
         {
             TryMoney(v[2], out var typed);
-            var newAmount = Math.Round(typed, 2);
+            var newAmount = MoneyRounding.Round(typed);
             Change("amount", StayEditService.MoneyText(charge.Amount), StayEditService.MoneyText(newAmount));
             charge.Amount = newAmount;
         }

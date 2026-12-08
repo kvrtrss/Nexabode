@@ -17,12 +17,19 @@ public static class RecordActionRules
 
     // ---------- Charges ----------
 
-    public static string? ChargeVoidBlocked(bool isVoided, bool hasPayments)
+    // hasAdjustments: a rent charge that has adjustment charges added to it (rent raised after it was paid). Voiding the
+    // rent alone would leave its adjustments owed with no rent to belong to, so those are voided first.
+    public static string? ChargeVoidBlocked(bool isVoided, bool hasPayments, bool hasAdjustments = false)
     {
         if (isVoided) return "This charge is already voided.";
         if (hasPayments)
             return "This charge cannot be voided because payments have been applied to it.\n\n" +
                    "Void those payments first (Payments page, Payment history), then void the charge.";
+        if (hasAdjustments)
+            return "This rent charge cannot be voided on its own because adjustment charges have been added to it " +
+                   "(the rent was changed after it was billed).\n\n" +
+                   "Void the adjustment charges first (Billing Charges, select the adjustment, then choose More and Void charge), " +
+                   "then void the rent charge.";
         return null;
     }
 

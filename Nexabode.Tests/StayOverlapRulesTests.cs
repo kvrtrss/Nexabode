@@ -34,4 +34,13 @@ public class StayOverlapRulesTests
     [Fact]
     public void ForAnOwner_AnExactDuplicateIsNotToldToJustEditTheDates() =>
         Assert.DoesNotContain("correct the dates", StayOverlapRules.OverlapWarning(hasExactDuplicate: true, isOwner: true));
+
+    [Fact]
+    public void TheMoveInWarning_NamesTheStaysAndAsksBeforeSaving()
+    {
+        var text = StayOverlapRules.MoveInWarning("Room 1 / Bed 1 is booked for Maria from 2026-12-08 to 2026-12-08.");
+        Assert.Contains("more than one stay record", text);
+        Assert.Contains("Room 1 / Bed 1", text);
+        Assert.EndsWith("Move in anyway?", text);
+    }
 }

@@ -305,7 +305,7 @@ public partial class RecordPaymentDialog : Window
         }
 
         using var db = AppDb.Create();
-        var plan = PaymentsPage.PlanAllocations(db, tenantId, Math.Round(typed, 2), chosenChargeId, item);
+        var plan = PaymentsPage.PlanAllocations(db, tenantId, MoneyRounding.Round(typed), chosenChargeId, item);
         if (plan.Allocations == null) return;
 
         ChangeHint.Text = plan.Change > 0 && !IsDeposit
@@ -340,7 +340,7 @@ public partial class RecordPaymentDialog : Window
             Say.Info("Enter the payment amount as a number greater than zero.");
             return;
         }
-        amount = Math.Round(amount, 2);
+        amount = MoneyRounding.Round(amount);
 
         if (PayForCombo.SelectedItem is not PaymentsPage.PayForOption option)
         {

@@ -125,6 +125,25 @@ public partial class TenantsPage : Page
             : null;
     }
 
+    // A warning (not a block) when another tenant already has this contact number. Asked inside the form, so the
+    // window stays open with everything typed if the administrator wants to correct the number. Null = carry on.
+    // 'ignoreIfSameAs' is the tenant's own saved number when editing: an unchanged number is not asked about again.
+    private static string? ContactWarning(string contact, int exceptId, string? ignoreIfSameAs)
+    {
+        var clean = (contact ?? "").Trim();
+        if (clean == "" || clean == (ignoreIfSameAs ?? "").Trim()) return null;
+
+        List<string> others;
+        using (var db = AppDb.Create())
+            others = DuplicateContacts.Find(db, clean, exceptId);
+        if (others.Count == 0) return null;
+
+        return ConfirmActionDialog.Ask(null, "Contact number already used",
+                   DuplicateContacts.Warning(clean, others), "Save anyway", "Go back")
+            ? null
+            : DuplicateContacts.NotAccepted;
+    }
+
     // ---------- Loading ----------
 
     private void Reload(int? select = null)
@@ -435,7 +454,8 @@ public partial class TenantsPage : Page
     {
         // Same window as Edit tenant, so both look and behave the same.
         var v = TenantDialog.Ask(Owner, "Add tenant", "Add tenant", null, new TenantValues(),
-            vals => NameError(vals.FullName, 0) ?? GenderRules.Error(vals.Gender));
+            vals => NameError(vals.FullName, 0) ?? GenderRules.Error(vals.Gender)
+                    ?? ContactWarning(vals.Contact, 0, null));
         if (v == null) return;
 
         using var db = AppDb.Create();
@@ -484,8 +504,15 @@ public partial class TenantsPage : Page
 
         var v = TenantDialog.Ask(Owner, "Edit tenant", "Save changes", t.FullName, current,
             vals => NameError(vals.FullName, t.Id) ?? GenderRules.Error(vals.Gender)
-                    ?? (ChangesFor(vals).Count == 0 ? "Nothing was changed. Select Cancel to close this window." : null));
+                    ?? (ChangesFor(vals).Count == 0 ? "Nothing was changed. Select Cancel to close this window." : null)
+                    ?? ContactWarning(vals.Contact, t.Id, t.Contact));
         if (v == null) return;
+
+        // A short review of what changes, like Edit charge. Back leaves the tenant as they were.
+        var changes = ChangesFor(v);
+        if (changes.Count == 0) return;
+        if (!ConfirmActionDialog.Ask(Owner, "Edit tenant", ConfirmWording.EditTenant(t.FullName, changes), "Save changes"))
+            return;
 
         using var db = AppDb.Create();
         var entity = db.Tenants.Find(t.Id)!;
@@ -551,9 +578,9 @@ public partial class TenantsPage : Page
 
         string? Validate(string[] vals)
         {
-            if (!TryMoney(vals[0], out var amount) || Math.Round(amount, 2) <= 0)
+            if (!TryMoney(vals[0], out var amount) || MoneyRounding.Round(amount) <= 0)
                 return "Enter the amount to refund as a number greater than zero.";
-            if (Math.Round(amount, 2) > summary.Held)
+            if (MoneyRounding.Round(amount) > summary.Held)
                 return $"That is more than the deposit still held ({Fmt.Peso(summary.Held)}).";
             if (!DateOnly.TryParse(vals[1].Trim(), CultureInfo.CurrentCulture, DateTimeStyles.None, out var date))
                 return "Select the refund date.";
@@ -576,7 +603,7 @@ public partial class TenantsPage : Page
         if (v == null) return;
 
         TryMoney(v[0], out var refundAmount);
-        refundAmount = Math.Round(refundAmount, 2);
+        refundAmount = MoneyRounding.Round(refundAmount);
         DateOnly.TryParse(v[1].Trim(), CultureInfo.CurrentCulture, DateTimeStyles.None, out var refundDate);
         var refundNote = string.IsNullOrWhiteSpace(v[2]) ? null : v[2].Trim();
 
@@ -615,9 +642,9 @@ public partial class TenantsPage : Page
 
         string? Validate(string[] vals)
         {
-            if (!TryMoney(vals[0], out var amount) || Math.Round(amount, 2) < 0)
+            if (!TryMoney(vals[0], out var amount) || MoneyRounding.Round(amount) < 0)
                 return "Enter the deposit as a number, zero or more.";
-            if (Math.Round(amount, 2) == summary.Held)
+            if (MoneyRounding.Round(amount) == summary.Held)
                 return "That is the same as the current deposit. Enter a different amount.";
             if (!ReasonRules.IsReal(vals[1]))
                 return "Please enter a reason (at least 3 letters or digits).";
@@ -640,13 +667,31 @@ public partial class TenantsPage : Page
 
         TryMoney(v[0], out var newDeposit);
 
+        // The Rent Control Act (RA 9653, Section 7) limits the deposit for a covered unit. Move in and Edit stay already ask
+        // before going over it, so Edit deposit asks too. It only warns: the Owner can continue, and what was acknowledged
+        // is added to the reason in Change history.
+        var reason = v[1];
+        var rules = AppSettings.Load();
+        List<(Occupancy Stay, decimal NewDeposit)> over;
+        using (var db = AppDb.Create())
+            over = DepositService.StaysOverDepositLimit(db, t.Id, newDeposit, rules.RentControlWarningsOn,
+                                                        rules.DepositMaxMonths, rules.RentCoverageLimit);
+        if (over.Count > 0)
+        {
+            var (stay, stayDeposit) = over[0];
+            var ask = ConfirmActionDialog.YesNo(RentControlRules.DepositMessage(stayDeposit, stay.AgreedRent, rules.DepositMaxMonths),
+                                                RentControlRules.DepositTitle(rules.DepositMaxMonths), Owner, "Continue");
+            if (ask != MessageBoxResult.Yes) return;
+            reason += " " + RentControlRules.DepositNote(stayDeposit, stay.AgreedRent, rules.DepositMaxMonths);
+        }
+
         if (!ConfirmActionDialog.Ask(Owner, "Edit deposit",
-                ConfirmWording.EditDeposit(t.FullName, summary.Held, Math.Round(newDeposit, 2), v[1]), "Save deposit")) return;
+                ConfirmWording.EditDeposit(t.FullName, summary.Held, MoneyRounding.Round(newDeposit), v[1]), "Save deposit")) return;
 
         try
         {
             using var db = AppDb.Create();   // a fresh context, so the check runs on current data
-            var error = DepositService.SetHeldDeposit(db, t.Id, newDeposit, v[1]);
+            var error = DepositService.SetHeldDeposit(db, t.Id, newDeposit, reason);
             if (error != null)
             {
                 Say.Info(error);
@@ -681,9 +726,9 @@ public partial class TenantsPage : Page
 
         string? Validate(string[] vals)
         {
-            if (!TryMoney(vals[0], out var amount) || Math.Round(amount, 2) <= 0)
+            if (!TryMoney(vals[0], out var amount) || MoneyRounding.Round(amount) <= 0)
                 return "Enter the amount to put back as a number greater than zero.";
-            if (Math.Round(amount, 2) > summary.Refunded)
+            if (MoneyRounding.Round(amount) > summary.Refunded)
                 return $"That is more than what was refunded ({Fmt.Peso(summary.Refunded)}).";
             if (!ReasonRules.IsReal(vals[1]))
                 return "Please enter a reason (at least 3 letters or digits).";
@@ -704,7 +749,7 @@ public partial class TenantsPage : Page
         if (v == null) return;
 
         TryMoney(v[0], out var putBack);
-        putBack = Math.Round(putBack, 2);
+        putBack = MoneyRounding.Round(putBack);
 
         if (!ConfirmActionDialog.Ask(Owner, "Undo refund",
                 ConfirmWording.UndoRefund(t.FullName, putBack, summary.Held), "Undo refund")) return;
@@ -786,12 +831,12 @@ public partial class TenantsPage : Page
         var remarks = string.IsNullOrWhiteSpace(v[2]) ? "Deposit applied" : "Deposit applied - " + v[2].Trim();
 
         if (!ConfirmActionDialog.Ask(Owner, "Apply deposit",
-                ConfirmWording.ApplyDeposit(t.FullName, Math.Round(applyAmount, 2), summary.Held, t.Balance), "Apply deposit")) return;
+                ConfirmWording.ApplyDeposit(t.FullName, MoneyRounding.Round(applyAmount), summary.Held, t.Balance), "Apply deposit")) return;
 
         try
         {
             using var db = AppDb.Create();   // a fresh context, so the check runs on current data
-            var error = DepositService.Apply(db, t.Id, Math.Round(applyAmount, 2), applyDate, remarks);
+            var error = DepositService.Apply(db, t.Id, MoneyRounding.Round(applyAmount), applyDate, remarks);
             if (error != null)
             {
                 Say.Info(error);
@@ -834,8 +879,10 @@ public partial class TenantsPage : Page
             return;
         }
 
+        var overlapAccepted = false;   // the tenant has another stay on the same days and the warning was accepted
         var result = StayDialog.AskMoveIn(Owner, t.FullName, beds, r =>
         {
+            overlapAccepted = false;
             using var check = AppDb.Create();
             var proposed = new StayRange(0, r.Date, r.MoveOut);
 
@@ -844,9 +891,16 @@ public partial class TenantsPage : Page
                 return "This move-in cannot be saved because the bed is already taken for part of that period. Choose different dates or a different bed. " +
                        "A move-out date is the tenant's last day, so the next tenant can move in the day after.\n\n" + StayConflicts.Describe(bedConflicts);
 
+            // The tenant's own stays: warn, never block. The owner may know the overlap is right, and it is marked
+            // as an exception in the change history.
             var tenantConflicts = StayConflicts.ForTenant(check, t.Id, proposed);
             if (tenantConflicts.Count > 0)
-                return "This move-in cannot be saved because the tenant already has a stay during that period. Choose different dates.\n\n" + StayConflicts.Describe(tenantConflicts);
+            {
+                var ask = ConfirmActionDialog.YesNo(StayOverlapRules.MoveInWarning(StayConflicts.Describe(tenantConflicts)),
+                                                    "Overlapping stays", confirmText: "Move in anyway");
+                if (ask != MessageBoxResult.Yes) return StayOverlapRules.MoveInNotAccepted;
+                overlapAccepted = true;
+            }
 
             return null;
         });
@@ -868,7 +922,7 @@ public partial class TenantsPage : Page
             db.SaveChanges();   // gives the stay its id for the history entry
 
             AuditService.Record(db, "Stay", occupancy.Id, t.Id, "Created", null,
-                                StayEditService.Summary(db, occupancy), "New move-in");
+                                StayEditService.Summary(db, occupancy), "New move-in", overlapAccepted);
             db.SaveChanges();
             transaction?.Commit();
         }
@@ -960,6 +1014,11 @@ public partial class TenantsPage : Page
         var proposedEdit = StayEditService.Snapshot(occupancy);
         proposedEdit.MoveOut = date;
         var report = StayImpact.Analyze(db, occupancy, proposedEdit);
+        if (report.BlockedText() is string blocked)
+        {
+            Say.Info(blocked, Owner);
+            return false;
+        }
         if (report.HasBillingImpact && !ImpactDialog.Confirm(Owner, tenantName, report.ToText(), "Save move-out"))
             return false;
 
