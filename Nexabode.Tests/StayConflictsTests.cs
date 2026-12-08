@@ -61,7 +61,11 @@ public class StayConflictsTests
         MovedInAndOutOnDec8(testDb, out _);
 
         using var db = testDb.Create();
-        var other = Seed.TenantWithStay(db, "Ben", moveIn: new DateOnly(2026, 1, 1)).Tenant;
+        // Ben's own stay ended before Dec 8, so the only stay on Dec 8 is Maria's, which must not count for Ben.
+        var (other, benStay) = Seed.TenantWithStay(db, "Ben", moveIn: new DateOnly(2026, 1, 1));
+        benStay.MoveOutDate = new DateOnly(2026, 6, 30);
+        db.SaveChanges();
+
         Assert.Empty(StayConflicts.ForTenant(db, other.Id, new StayRange(0, Dec8, null)));
     }
 
